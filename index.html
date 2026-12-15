@@ -587,13 +587,15 @@ function pintarCasa(){
       '<div class="s">Una sola vez'+(m.limite?' · para el '+fecha(m.limite):' · sin fecha límite')+'</div>'+
       (m.notas?'<div class="s">📝 '+esc(m.notas)+'</div>':'')+
       '<div style="margin-top:6px">'+(m.limite?pillDias(m.dias,m.aviso,fecha(m.limite)):'<span class="pill ambar">Pendiente</span>')+'</div></div></div>'+
-      '<div class="acciones"><button class="btn pend chico" onclick="llamar(\'hechoMant\',\''+m.id+'\',false,function(){toast(\'✔️ Listo, quedó en arreglos hechos\')})">✔️ Listo</button>'+
+      '<div class="acciones"><button class="btn pend chico" onclick="llamar(\'hechoMant\',\''+m.id+'\',false,function(){toast(\'✅ Completado, quedó en arreglos hechos\')})">⚠️ Pendiente</button>'+
       '<button class="btn sec chico" onclick="formMant(\''+m.id+'\')">Editar</button></div></div>';
     return '<div class="card"><div class="row"><div class="grow" onclick="formMant(\''+m.id+'\')"><div class="t">'+esc(m.tarea)+'</div>'+
       '<div class="s">Cada '+m.cada+' '+m.unidad+(m.ultima?' · última vez '+fecha(m.ultima):' · sin registrar')+'</div>'+
       (m.notas?'<div class="s">📝 '+esc(m.notas)+'</div>':'')+
       '<div style="margin-top:6px">'+(m.ultima?pillDias(m.dias,m.aviso,fecha(m.proxima)):'<span class="pill ambar">Anoten cuándo fue la última vez</span>')+'</div></div></div>'+
-      '<div class="acciones"><button class="btn'+(m.dias<=m.aviso?' pend':' sec')+' chico" onclick="llamar(\'hechoMant\',\''+m.id+'\',function(){toast(\'✔️ Listo, se reinicia el conteo\')})">✔️ Hecho hoy</button>'+
+      '<div class="acciones">'+((!m.ultima||m.dias<=m.aviso)
+        ?'<button class="btn pend chico" onclick="llamar(\'hechoMant\',\''+m.id+'\',function(){toast(\'✅ Completado, la próxima vez se cuenta desde hoy\')})">⚠️ Pendiente</button>'
+        :'<button class="btn ok chico" onclick="confirmar(\'Ya está completada. La próxima es el '+fecha(m.proxima)+'. ¿La hicieron otra vez hoy?\',function(){llamar(\'hechoMant\',\''+m.id+'\',function(){toast(\'✅ Completado, se reinicia el conteo\')})})">✅ Completado</button>')+
       '<button class="btn sec chico" onclick="formMant(\''+m.id+'\')">Editar</button></div></div>';
   }).join('');
   var usados={};M.forEach(function(m){usados[String(m.tarea).toLowerCase()]=1});
@@ -636,12 +638,12 @@ function formMant(id,sug,unaVez){
     '<label>Tarea</label><input id="m-t" value="'+esc(m.tarea)+'" placeholder="'+(uv?'Arreglar gotera, cambiar bombillo…':'Filtro de agua, fumigación…')+'">'+
     '<label>¿Cada cuánto?</label><div class="seg" id="m-tipo"><button type="button" class="'+(uv?'':'on')+'" onclick="setSeg(this);tipoMant()">🔁 Se repite</button><button type="button" class="'+(uv?'on':'')+'" onclick="setSeg(this);tipoMant()">🔧 Una sola vez</button></div>'+
     '<div id="m-unavez" style="display:'+(uv?'block':'none')+'"><label>Fecha límite (opcional)</label><input id="m-f" type="date" value="'+esc(m.limite||'')+'">'+
-    '<div class="s">Si le ponen fecha, les llega un correo antes. Cuando lo arreglen, toquen "✔️ Listo" y pasa a arreglos hechos.</div>'+
+    '<div class="s">Si le ponen fecha, les llega un correo antes. Cuando lo arreglen, toquen "⚠️ Pendiente" y pasa a completado.</div>'+
     (id&&m.hecha?'<div class="acciones"><button class="btn sec chico" onclick="cerrar();llamar(\'hechoMant\',\''+id+'\',true,function(){toast(\'Quedó pendiente otra vez\')})">↩️ Marcar como pendiente otra vez</button></div>':'')+'</div>'+
     '<div id="m-repite" style="display:'+(uv?'none':'block')+'"><div class="dos"><div><label>Cada</label><input id="m-c" type="number" min="1" inputmode="numeric" value="'+esc(m.cada)+'"></div>'+
     '<div><label>&nbsp;</label><select id="m-u">'+opcionesUnidad(m.unidad)+'</select></div></div>'+
     '<label>Última vez que se hizo</label><input id="m-l" type="date" value="'+esc(m.ultima)+'">'+
-    '<div class="s">Si no se acuerdan, déjenlo vacío y toquen "Hecho hoy" la próxima vez.</div></div>'+
+    '<div class="s">Si no se acuerdan, déjenlo vacío y toquen "⚠️ Pendiente" cuando la hagan.</div></div>'+
     '<label>Avisar por correo cuántos días antes</label><input id="m-a" type="number" min="0" inputmode="numeric" value="'+esc(m.aviso)+'">'+
     '<label>Notas (opcional)</label><input id="m-n" value="'+esc(m.notas)+'" placeholder="Marca del filtro, teléfono del técnico…">'+
     '<div class="acciones"><button class="btn" onclick="guardarMant(\''+(id||'')+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
