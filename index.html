@@ -73,6 +73,8 @@
   .agregar{display:flex;gap:8px;margin-bottom:12px}
   .agregar input{flex:1}
   input,select,textarea{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--borde);border-radius:10px;background:#fff;color:var(--texto)}
+  .fwrap{position:relative}
+  .fwrap input[type=date]{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;-webkit-appearance:none;appearance:none}
   label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px;font-weight:600}
   .item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--borde)}
   .item:last-child{border-bottom:0}
@@ -247,6 +249,15 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function money(n,m){n=Number(n)||0;var d=m==='$'?2:0;return m+n.toLocaleString('es-CR',{minimumFractionDigits:d,maximumFractionDigits:d})}
 var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 function fecha(s){if(!s)return'';var p=String(s).split('-');return Number(p[2])+' '+MESES[Number(p[1])-1]+' '+p[0]}
+// 📅 Los campos de fecha se muestran como dd/mm/aaaa, sin importar la región del teléfono.
+function ddmm(s){var p=String(s||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:''}
+function envolverFechas(){[].forEach.call(document.querySelectorAll('input[type=date]:not([data-f])'),function(inp){
+  inp.setAttribute('data-f','1');var w=document.createElement('div');w.className='fwrap';inp.parentNode.insertBefore(w,inp);
+  var v=document.createElement('input');v.type='text';v.readOnly=true;v.tabIndex=-1;v.placeholder='dd/mm/aaaa';w.appendChild(v);w.appendChild(inp);
+  var up=function(){v.value=ddmm(inp.value)};inp.addEventListener('input',up);inp.addEventListener('change',up);
+  inp.addEventListener('click',function(){try{inp.showPicker()}catch(e){}});up();
+})}
+new MutationObserver(envolverFechas).observe(document.documentElement,{childList:true,subtree:true});
 function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},2500)}
 function cargando(on){$('cargando').style.display=on?'block':'none'}
 
