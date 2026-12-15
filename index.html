@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>DJ Hogar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DJ Hogar">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  header{padding-top:calc(14px + env(safe-area-inset-top))}
+  .fab{bottom:calc(84px + env(safe-area-inset-bottom))}
+  #login{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+    background:linear-gradient(160deg,#2fa3bd,#238ca4 45%,#16596a);color:#fff;text-align:center;padding:24px}
+  #login.on{display:flex}
+  #login .logo{width:120px;height:120px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  #login .logo img{width:70%}
+  #login h1{margin:0;font-size:26px}
+  #login p{margin:0;opacity:.9;max-width:320px}
+  #login button{border:0;border-radius:12px;background:#fff;color:#1a2a2e;font-size:16px;font-weight:600;padding:12px 18px;display:flex;gap:10px;align-items:center}
+  #login .err{background:rgba(0,0,0,.25);border-radius:10px;padding:8px 12px;font-size:14px;display:none}
+</style>
+<meta name="theme-color" content="#16596a">
+<style>
+  :root{
+    --verde:#238ca4; --verde-osc:#16596a; --verde-claro:#e3f3f7; --acento:#2a9fb9;
+    --fondo:#f2f6f7; --texto:#1a2a2e; --gris:#6b7a7e; --rojo:#b3261e; --ambar:#a86b00; --borde:#d5e3e7;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--fondo);color:var(--texto);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
+  header{position:sticky;top:0;z-index:5;background:var(--verde-osc);color:#fff;
+    padding:14px 16px 12px;display:flex;align-items:center;justify-content:space-between}
+  header h1{font-size:20px;margin:0;font-weight:700}
+  header .hola{font-size:13px;opacity:.8}
+  header button{background:transparent;border:0;color:#fff;font-size:22px;padding:4px 6px}
+  main{padding:14px 14px 96px;max-width:640px;margin:0 auto}
+  .tab{display:none}.tab.on{display:block}
+  h2{font-size:18px;margin:6px 0 12px;color:var(--verde-osc)}
+  .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.06);border:1px solid var(--borde)}
+  .row{display:flex;align-items:center;gap:10px}
+  .grow{flex:1;min-width:0}
+  .t{font-weight:600;font-size:16px}
+  .s{font-size:13px;color:var(--gris);margin-top:2px}
+  .monto{font-weight:700;white-space:nowrap}
+  .pill{display:inline-block;font-size:12px;padding:3px 8px;border-radius:99px;background:var(--verde-claro);color:var(--verde);font-weight:600}
+  .pill.rojo{background:#fbe7e6;color:var(--rojo)} .pill.ambar{background:#fff2d9;color:var(--ambar)} .pill.gris{background:#eceeed;color:var(--gris)}
+  .btn{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600;background:var(--verde);color:#fff}
+  .btn.sec{background:var(--verde-claro);color:var(--verde)}
+  .btn.peligro{background:#fbe7e6;color:var(--rojo)}
+  .btn.chico{padding:7px 10px;font-size:13px}
+  .btn.pend{background:#fff3d6;color:#8a5a00;border:1px solid #f2c45a}
+  .btn.ok{background:#e2f4e8;color:#1e7a45;border:1px solid #a9dcbb}
+  .btn:disabled{opacity:.5}
+  .acciones{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .fab{position:fixed;right:18px;bottom:84px;width:56px;height:56px;border-radius:50%;border:0;
+    background:var(--verde);color:#fff;font-size:28px;box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:6}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--borde);display:flex;z-index:7;
+    padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;background:transparent;padding:8px 0 10px;font-size:12px;color:var(--gris);font-weight:600}
+  nav button .i{display:block;font-size:22px;margin-bottom:2px;filter:grayscale(1);opacity:.7}
+  nav button.on{color:var(--verde)} nav button.on .i{filter:none;opacity:1}
+  .resumen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .resumen .card{margin:0;background:var(--verde);color:#fff;border:0}
+  .resumen .k{font-size:12px;opacity:.85}.resumen .v{font-size:20px;font-weight:700;margin-top:4px}
+  .resumen .s2{font-size:12px;opacity:.85;margin-top:2px}
+  .vacio{text-align:center;color:var(--gris);padding:24px 10px}
+  /* súper */
+  .agregar{display:flex;gap:8px;margin-bottom:12px}
+  .agregar input{flex:1}
+  input,select,textarea{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--borde);border-radius:10px;background:#fff;color:var(--texto)}
+  label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px;font-weight:600}
+  .item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--borde)}
+  .item:last-child{border-bottom:0}
+  .check{width:26px;height:26px;border-radius:8px;border:2px solid var(--acento);display:flex;align-items:center;justify-content:center;flex:none;color:#fff;font-weight:700}
+  .item.hecho .check{background:var(--acento)}
+  .item.hecho .nom{text-decoration:line-through;color:var(--gris)}
+  .item .x{border:0;background:transparent;color:var(--gris);font-size:18px;padding:4px 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--borde);background:#fff;border-radius:99px;padding:8px 12px;font-size:14px;color:var(--texto)}
+  .chip.en{background:var(--verde-claro);border-color:var(--acento);color:var(--verde)}
+  .chip .del{color:var(--rojo);margin-left:6px;font-weight:700}
+  /* modal */
+  .velo{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none;align-items:flex-end;justify-content:center}
+  .velo.on{display:flex}
+  .hoja{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+  .hoja h3{margin:0 0 6px;color:var(--verde-osc)}
+  .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:flex;border:1px solid var(--borde);border-radius:10px;overflow:hidden}
+  .seg button{flex:1;border:0;background:#fff;padding:10px;font-size:16px;font-weight:600;color:var(--gris)}
+  .seg button.on{background:var(--verde);color:#fff}
+  .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--verde-osc);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;display:none;max-width:90%;text-align:center}
+  .cargando{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#8fd8e8,transparent);background-size:200% 100%;animation:car 1s linear infinite;z-index:40;display:none}
+  @keyframes car{from{background-position:200% 0}to{background-position:-200% 0}}
+  .consejo{background:#fffbea;border-color:#f0e2b0}
+  .consejo .t{color:#6b5200}
+  .det{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin-top:10px}
+  .det .r{text-align:right;font-weight:600}
+  .sep{height:1px;background:var(--borde);margin:10px 0}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="logo"><img src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f6e0/512.png" alt=""></div>
+  <h1>DJ Hogar</h1>
+  <p>Inicien sesión con su cuenta de Google. Solo entran Jose y Dani.</p>
+  <div class="err" id="login-err"></div>
+  <button onclick="iniciarSesion()"><img src="https://www.gstatic.com/images/branding/product/1x/googleg_48dp.png" width="20" height="20" alt="">Iniciar sesión con Google</button>
+</div>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbxaKScAawHr6Y--62S8pv9THFQR45d0xlwYzIx9P7JX_MtOvaUYtsWPRyB0aVbAw4IZ6A/exec';
+var CLIENT_ID = '663540482041-2e4t4h92vv7ke4fqicg8n89flapcucbi.apps.googleusercontent.com';
+function apiLlamar(fn, args){
+  return fetch(API_URL, {method:'POST', body: JSON.stringify({fn:fn, args:args||[], token: localStorage.getItem('djToken')})})
+    .then(function(r){ return r.json(); })
+    .then(function(r){ if(r.ok) return r.data; var e=new Error(r.error||'Error'); e.auth=r.auth; throw e; });
+}
+function corredor(h){
+  return new Proxy({}, {get:function(_, k){
+    if(k==='withSuccessHandler') return function(f){ return corredor({ok:f, fail:h.fail}); };
+    if(k==='withFailureHandler') return function(f){ return corredor({ok:h.ok, fail:f}); };
+    return function(){
+      var args=[].slice.call(arguments);
+      apiLlamar(k, args).then(function(d){ if(h.ok) h.ok(d); })
+        .catch(function(e){ if(e.auth){ localStorage.removeItem('djToken'); pedirLogin(e.message); } if(h.fail) h.fail(e); });
+    };
+  }});
+}
+var google = {script:{run: corredor({})}};
+
+function pedirLogin(msg){
+  document.getElementById('login').classList.add('on');
+  var er=document.getElementById('login-err');
+  if(msg && localStorage.getItem('djHadToken')){ er.textContent=msg; er.style.display='block'; }
+}
+function iniciarSesion(){
+  var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  sessionStorage.setItem('djNonce', nonce);
+  var redirect = location.origin + location.pathname;
+  var q = {client_id:CLIENT_ID, redirect_uri:redirect, response_type:'id_token', scope:'openid email', nonce:nonce, prompt:'select_account'};
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function(k){return k+'='+encodeURIComponent(q[k])}).join('&');
+}
+function cerrarSesion(){
+  var t=localStorage.getItem('djToken'); localStorage.removeItem('djToken');
+  fetch(API_URL,{method:'POST',body:JSON.stringify({fn:'logout',token:t})}).finally(function(){ location.reload(); });
+}
+// Vuelta de Google con el id_token en el #fragmento.
+var __vuelta = (function(){
+  var p = new URLSearchParams(location.hash.slice(1));
+  if(!p.get('id_token') && !p.get('error')) return null;
+  history.replaceState(null, '', location.pathname);
+  if(p.get('error')) return Promise.resolve();
+  return fetch(API_URL, {method:'POST', body: JSON.stringify({fn:'login', idToken:p.get('id_token'), nonce:sessionStorage.getItem('djNonce')})})
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if(!r.ok){ var er=document.getElementById('login-err'); er.textContent=r.error; er.style.display='block'; return; }
+      localStorage.setItem('djToken', r.data.token); localStorage.setItem('djHadToken','1');
+    });
+})();
+</script>
+<div class="cargando" id="cargando"></div>
+<header>
+  <div><h1>🛠️ DJ Hogar</h1><div class="hola" id="hola">Cargando…</div></div>
+  <button onclick="abrirAjustes()" aria-label="Ajustes">⚙️</button>
+</header>
+
+<main>
+  <!-- 💡 SERVICIOS -->
+  <section class="tab on" id="tab-pagos">
+    <div class="resumen" id="pagos-resumen"></div>
+    <h2>💡 Servicios y pagos fijos</h2>
+    <div id="pagos-lista"></div>
+  </section>
+
+  <!-- 🧰 CASA -->
+  <section class="tab" id="tab-casa">
+    <div class="resumen" id="casa-resumen"></div>
+    <h2>🧰 Mantenimiento de la casa</h2>
+    <div id="mant-lista"></div>
+    <h2 style="margin-top:20px">📄 Documentos y vencimientos</h2>
+    <div id="docs-lista"></div>
+  </section>
+
+  <!-- 🏦 CDPs -->
+  <section class="tab" id="tab-cdps">
+    <div class="resumen" id="cdps-resumen"></div>
+    <div id="cdps-consejo"></div>
+    <h2>🏦 CDPs activos</h2>
+    <div id="cdps-lista"></div>
+    <div id="cdps-cerrados"></div>
+  </section>
+
+  <!-- 🛟 FONDO -->
+  <section class="tab" id="tab-fondo">
+    <div class="resumen" id="fondo-resumen"></div>
+    <h2>🏅 Logros del fondo de emergencia</h2>
+    <div class="logros" id="fondo-logros"></div>
+    <div id="fondo-consejo"></div>
+    <h2>👛 Dónde está la plata</h2>
+    <div id="fondo-bolsillos" style="margin-bottom:14px"></div>
+    <div id="fondo-gastos"></div>
+    <h2>📒 Movimientos</h2>
+    <div id="fondo-movs"></div>
+  </section>
+
+  <!-- 🛒 SÚPER -->
+  <section class="tab" id="tab-super">
+    <h2>🛒 Lista del súper</h2>
+    <form class="agregar" onsubmit="agregarDesdeInput(event)">
+      <input id="super-input" placeholder="Agregar producto…" autocomplete="off">
+      <button class="btn">Agregar</button>
+    </form>
+    <div class="card" id="super-lista"></div>
+    <div class="acciones" id="super-acciones"></div>
+    <div class="row" style="margin-top:18px">
+      <h2 class="grow" style="margin:0">⭐ Frecuentes</h2>
+      <button class="btn sec chico" id="btn-editar-frec" onclick="toggleEditarFrec()">Editar</button>
+    </div>
+    <p class="s" id="frec-ayuda">Toca uno para agregarlo a la lista.</p>
+    <div class="chips" id="frec-lista"></div>
+  </section>
+</main>
+
+<button class="fab" id="fab" onclick="fab()">＋</button>
+
+<nav>
+  <button class="on" data-tab="pagos" onclick="ir('pagos')"><span class="i">💡</span>Pagos</button>
+  <button data-tab="casa" onclick="ir('casa')"><span class="i">🧰</span>Casa</button>
+  <button data-tab="cdps" onclick="ir('cdps')"><span class="i">🏦</span>CDPs</button>
+  <button data-tab="fondo" onclick="ir('fondo')"><span class="i">🛟</span>Fondo</button>
+  <button data-tab="super" onclick="ir('super')"><span class="i">🛒</span>Súper</button>
+</nav>
+
+<div class="velo" id="velo" onclick="if(event.target===this)cerrar()"><div class="hoja" id="hoja"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+var D = null, TAB = 'pagos', editFrec = false;
+
+/* ---------- utilidades ---------- */
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function money(n,m){n=Number(n)||0;var d=m==='$'?2:0;return m+n.toLocaleString('es-CR',{minimumFractionDigits:d,maximumFractionDigits:d})}
+var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function fecha(s){if(!s)return'';var p=String(s).split('-');return Number(p[2])+' '+MESES[Number(p[1])-1]+' '+p[0]}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},2500)}
+function cargando(on){$('cargando').style.display=on?'block':'none'}
+
+function llamar(fn){
+  var args=[].slice.call(arguments,1), ok=null;
+  if(typeof args[args.length-1]==='function') ok=args.pop();
+  cargando(true);
+  var r=google.script.run.withSuccessHandler(function(data){cargando(false);if(data&&data.usuario){D=data;pintar()} if(ok)ok(data)})
+    .withFailureHandler(function(e){cargando(false);toast('⚠️ '+(e&&e.message?e.message:e))});
+  r[fn].apply(r,args);
+}
+
+function ir(t){
+  TAB=t;
+  document.querySelectorAll('.tab').forEach(function(s){s.classList.toggle('on',s.id==='tab-'+t)});
+  document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t)});
+  $('fab').style.display=t==='super'?'none':'block';
+  window.scrollTo(0,0);
+}
+function fab(){ if(TAB==='pagos')formServicio(); else if(TAB==='cdps')formCdp(); else if(TAB==='casa')elegirNuevoCasa(); else if(TAB==='fondo')formFondo('Aporte'); }
+function abrir(html){$('hoja').innerHTML=html;$('velo').classList.add('on')}
+function cerrar(){$('velo').classList.remove('on')}
+
+/* ---------- pintar ---------- */
+function pintar(){
+  $('hola').textContent='Hola, '+D.usuario.nombre+' 👋';
+  pintarPagos(); pintarCasa(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo();
+}
+
+function estadoPago(s){
+  if(s.pagadoEsteMes && s.proxDias>0) return '<span class="pill">✅ Pagado · próximo '+fecha(s.proxFecha)+'</span>';
+  if(s.proxDias<0) return '<span class="pill rojo">⚠️ Vencido hace '+(-s.proxDias)+' d</span>';
+  if(s.proxDias===0) return '<span class="pill rojo">Hoy</span>';
+  if(s.proxDias<=s.aviso) return '<span class="pill ambar">En '+s.proxDias+' d · '+fecha(s.proxFecha)+'</span>';
+  return '<span class="pill gris">'+fecha(s.proxFecha)+'</span>';
+}
+
+function pintarCdps(){
+  var act=D.cdps.filter(function(c){return c.estado==='Activo'}), cer=D.cdps.filter(function(c){return c.estado!=='Activo'});
+  var T={'₡':{m:0,n:0,pond:0},'$':{m:0,n:0,pond:0}};
+  act.forEach(function(c){var t=T[c.moneda];t.m+=c.monto;t.n+=c.neto;t.pond+=c.monto*c.tasaNeta;var k=c.titular||'Sin titular';(t.tit=t.tit||{})[k]=(t.tit[k]||0)+c.monto});
+  function box(m){var t=T[m];return '<div class="card"><div class="k">Invertido en '+(m==='₡'?'colones':'dólares')+'</div><div class="v">'+money(t.m,m)+'</div>'+
+    (t.tit?'<div class="s2">'+Object.keys(t.tit).map(function(k){return '👤 '+esc(k)+': '+money(t.tit[k],m)}).join('<br>')+'</div>':'')+
+    '<div class="s2">Intereses netos: '+money(t.n,m)+(t.m?'<br>Tasa neta prom.: '+(t.pond/t.m).toFixed(2)+'%':'')+'</div></div>'}
+  $('cdps-resumen').innerHTML=box('₡')+box('$');
+
+  // Consejo del asesor
+  var c='', prox=act.filter(function(x){return x.diasParaVencer!=null&&x.diasParaVencer<=15&&x.diasParaVencer>=0});
+  if(prox.length){
+    c='<div class="card consejo"><div class="t">💬 Para decidir pronto</div><div class="s" style="color:#5c4a00">'+
+      prox.map(function(x){return '<b>'+esc(x.banco)+'</b> vence en '+x.diasParaVencer+' días ('+money(x.monto+x.neto,x.moneda)+' a recibir).'}).join('<br>')+
+      '<br>Antes de renovar, comparen la tasa con 2 o 3 entidades al mismo plazo y piensen si necesitarán esa plata en los próximos meses.</div></div>';
+  } else if(act.length>1){
+    var porMon={};act.forEach(function(x){(porMon[x.moneda]=porMon[x.moneda]||[]).push(x)});
+    var tips=[];
+    Object.keys(porMon).forEach(function(m){var a=porMon[m];if(a.length<2)return;
+      a.sort(function(x,y){return y.tasaNeta-x.tasaNeta});var hi=a[0],lo=a[a.length-1];
+      if(hi.tasaNeta-lo.tasaNeta>=0.75)tips.push('En '+(m==='₡'?'colones':'dólares')+', <b>'+esc(lo.banco)+'</b> paga '+lo.tasaNeta.toFixed(2)+'% neto y <b>'+esc(hi.banco)+'</b> '+hi.tasaNeta.toFixed(2)+'%. Cuando venza el de '+esc(lo.banco)+', vale la pena moverlo o negociar la tasa.')});
+    if(tips.length)c='<div class="card consejo"><div class="t">💬 Consejo</div><div class="s" style="color:#5c4a00">'+tips.join('<br>')+'</div></div>';
+  }
+  $('cdps-consejo').innerHTML=c;
+
+  if(!act.length)$('cdps-lista').innerHTML='<div class="card vacio">No hay CDPs activos.<br>Toca ＋ para agregar uno.</div>';
+  else $('cdps-lista').innerHTML=act.map(tarjetaCdp).join('');
+  $('cdps-cerrados').innerHTML=cer.length?'<h2 style="margin-top:20px">📁 Cerrados o renovados</h2>'+cer.map(tarjetaCdp).join(''):'';
+}
+
+function tarjetaCdp(c){
+  var pill;
+  if(c.estado!=='Activo')pill='<span class="pill gris">Cerrado</span>';
+  else if(c.diasParaVencer<0)pill='<span class="pill rojo">Venció hace '+(-c.diasParaVencer)+' d</span>';
+  else if(c.diasParaVencer<=3)pill='<span class="pill rojo">Vence en '+c.diasParaVencer+' d</span>';
+  else if(c.diasParaVencer<=15)pill='<span class="pill ambar">Vence en '+c.diasParaVencer+' d</span>';
+  else pill='<span class="pill">Vence '+fecha(c.vence)+'</span>';
+  return '<div class="card"><div class="row"><div class="grow"><div class="t">'+esc(c.banco)+(c.titular?' <span class="pill gris">👤 '+esc(c.titular)+'</span>':'')+'</div>'+
+    '<div class="s">'+c.tasa+'% anual · '+c.plazo+' días · '+fecha(c.inicio)+' → '+fecha(c.vence)+'</div>'+
+    '<div style="margin-top:6px">'+pill+'</div></div><div class="monto">'+money(c.monto,c.moneda)+'</div></div>'+
+    '<div class="det"><span>Intereses brutos</span><span class="r">'+money(c.bruto,c.moneda)+'</span>'+
+    '<span>Impuesto ('+c.impuesto+'%)</span><span class="r">−'+money(c.impuestoMonto,c.moneda)+'</span>'+
+    '<span><b>Intereses netos</b></span><span class="r" style="color:var(--verde)">'+money(c.neto,c.moneda)+'</span>'+
+    (c.estado==='Activo'?'<span>Ganado a hoy (neto)</span><span class="r">'+money(c.netoHoy,c.moneda)+'</span>':'')+
+    '<span>Total al vencer</span><span class="r">'+money(c.monto+c.neto,c.moneda)+'</span></div>'+
+    (c.notas?'<div class="s" style="margin-top:8px">📝 '+esc(c.notas)+'</div>':'')+
+    '<div class="acciones">'+(c.estado==='Activo'
+      ?'<button class="btn chico" onclick="formRenovar(\''+c.id+'\')">🔁 Renovar</button><button class="btn sec chico" onclick="confirmar(\'¿Marcar este CDP como cerrado (lo retiraron o lo movieron)?\',function(){llamar(\'cerrarCdp\',\''+c.id+'\',false)})">Cerrar</button>'
+      :'<button class="btn sec chico" onclick="llamar(\'cerrarCdp\',\''+c.id+'\',true)">Reactivar</button>')+
+    '<button class="btn sec chico" onclick="formCdp(\''+c.id+'\')">Editar</button></div></div>';
+}
+
+function pintarSuper(){
+  var L=D.super.slice().sort(function(a,b){return (a.comprado?1:0)-(b.comprado?1:0)});
+  if(!L.length)$('super-lista').innerHTML='<div class="vacio">La lista está vacía 🎉</div>';
+  else $('super-lista').innerHTML=L.map(function(i){
+    return '<div class="item'+(i.comprado?' hecho':'')+'"><div class="check" onclick="llamar(\'toggleSuper\',\''+i.id+'\')">'+(i.comprado?'✓':'')+'</div>'+
+      '<div class="grow" onclick="llamar(\'toggleSuper\',\''+i.id+'\')"><div class="nom">'+esc(i.producto)+(i.cantidad?' <span class="s">· '+esc(i.cantidad)+'</span>':'')+'</div>'+
+      (i.por?'<div class="s">'+esc(i.por)+'</div>':'')+'</div>'+
+      '<button class="x" onclick="llamar(\'borrarSuper\',\''+i.id+'\')" aria-label="Borrar">✕</button></div>'}).join('');
+  var n=L.filter(function(i){return i.comprado}).length;
+  $('super-acciones').innerHTML=n?'<button class="btn sec" onclick="llamar(\'borrarComprados\',function(){toast(\'🧹 Se borraron '+n+' comprados\')})">🧹 Borrar comprados ('+n+')</button>':'';
+  var enLista={};D.super.forEach(function(i){if(!i.comprado)enLista[i.producto.toLowerCase()]=1});
+  $('frec-ayuda').textContent=editFrec?'Toca ✕ para quitar uno, o agrega uno nuevo.':'Toca uno para agregarlo a la lista.';
+  $('btn-editar-frec').textContent=editFrec?'Listo':'Editar';
+  var h=D.frecuentes.map(function(f){
+    var en=enLista[String(f.producto).toLowerCase()];
+    if(editFrec)return '<button class="chip" onclick="llamar(\'borrarFrecuente\','+JSON.stringify(f.producto).replace(/"/g,'&quot;')+')">'+esc(f.emoji)+' '+esc(f.producto)+'<span class="del">✕</span></button>';
+    return '<button class="chip'+(en?' en':'')+'" '+(en?'disabled':'')+' onclick="agregarRapido(this,'+JSON.stringify(f.producto).replace(/"/g,'&quot;')+')">'+esc(f.emoji)+' '+esc(f.producto)+(en?' ✓':'')+'</button>'}).join('');
+  if(editFrec)h+='<button class="chip" onclick="formFrecuente()">＋ Nuevo</button>';
+  $('frec-lista').innerHTML=h;
+}
+
+/* ---------- súper ---------- */
+function agregarDesdeInput(e){e.preventDefault();var v=$('super-input').value.trim();if(!v)return;$('super-input').value='';llamar('agregarSuper',v,'')}
+function agregarRapido(b,p){b.disabled=true;b.classList.add('en');llamar('agregarSuper',p,'',function(){toast('🛒 '+p+' agregado')})}
+function toggleEditarFrec(){editFrec=!editFrec;pintarSuper()}
+function formFrecuente(){
+  abrir('<h3>⭐ Nuevo frecuente</h3><label>Producto</label><input id="f-p"><label>Emoji (opcional)</label><input id="f-e" placeholder="🛒" maxlength="4">'+
+  '<div class="acciones"><button class="btn" onclick="var p=$(\'f-p\').value;if(!p)return;llamar(\'agregarFrecuente\',p,$(\'f-e\').value,cerrar)">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+  setTimeout(function(){$('f-p').focus()},50);
+}
+
+/* ---------- formularios ---------- */
+function seg(id,val){return '<div class="seg" id="'+id+'"><button type="button" class="'+(val!=='$'?'on':'')+'" onclick="setSeg(this)">₡ Colones</button><button type="button" class="'+(val==='$'?'on':'')+'" onclick="setSeg(this)">$ Dólares</button></div>'}
+function setSeg(b){[].forEach.call(b.parentNode.children,function(x){x.classList.toggle('on',x===b)})}
+function segVal(id){return $(id).children[1].classList.contains('on')?'$':'₡'}
+
+function formServicio(id){
+  var s=id?D.servicios.filter(function(x){return x.id===id})[0]:{nombre:'',monto:'',moneda:'₡',dia:'',aviso:3,notas:'',tipo:'Variable'};
+  abrir('<h3>'+(id?'Editar servicio':'💡 Nuevo servicio o pago fijo')+'</h3>'+
+    '<label>Nombre</label><input id="s-n" value="'+esc(s.nombre)+'" placeholder="Luz, agua, internet, alquiler…">'+
+    '<label>Moneda</label>'+seg('s-m',s.moneda)+
+    '<label>Tipo de pago</label><div class="seg" id="s-tipo"><button type="button" class="'+(s.tipo==='Fijo'?'on':'')+'" onclick="setSeg(this)">📌 Fijo</button><button type="button" class="'+(s.tipo==='Fijo'?'':'on')+'" onclick="setSeg(this)">📊 Variable</button></div>'+
+    '<div class="s">Fijo: siempre es el mismo monto y se marca con un toque. Variable: al pagarlo les pide el monto real.</div>'+
+    '<div class="dos"><div><label>Presupuesto mensual</label><input id="s-a" inputmode="decimal" value="'+esc(s.monto)+'"></div>'+
+    '<div><label>Día de pago</label><input id="s-d" type="number" min="1" max="31" inputmode="numeric" value="'+esc(s.dia)+'"></div></div>'+
+    '<label>Avisar por correo cuántos días antes</label><input id="s-v" type="number" min="0" max="20" inputmode="numeric" value="'+esc(s.aviso)+'">'+
+    '<label>Notas (opcional)</label><input id="s-o" value="'+esc(s.notas)+'" placeholder="Número de cliente, cómo se paga…">'+
+    '<div class="acciones"><button class="btn" onclick="guardarServicio(\''+(id||'')+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id?'<button class="btn peligro" onclick="confirmar(\'¿Borrar '+esc(s.nombre).replace(/\'/g,'')+'?\',function(){llamar(\'borrarServicio\',\''+id+'\')})">Borrar</button>':'')+'</div>');
+}
+function guardarServicio(id){
+  llamar('saveServicio',{id:id,nombre:$('s-n').value.trim(),monto:$('s-a').value,moneda:segVal('s-m'),dia:$('s-d').value,aviso:$('s-v').value,notas:$('s-o').value,tipo:$('s-tipo').children[0].classList.contains('on')?'Fijo':'Variable'},function(){cerrar();toast('Guardado')});
+}
+
+function formCdp(id){
+  var c=id?D.cdps.filter(function(x){return x.id===id})[0]:{banco:'',monto:'',moneda:'₡',tasa:'',impuesto:'',inicio:D.hoy,vence:'',notas:'',titular:(D.usuario.nombre==='Jose'||D.usuario.nombre==='Dani')?D.usuario.nombre:''};
+  var tits=['Jose','Dani'];
+  abrir('<h3>'+(id?'Editar CDP':'🏦 Nuevo CDP')+'</h3>'+
+    '<label>Banco o entidad</label><input id="c-b" value="'+esc(c.banco)+'" placeholder="BN, BCR, BAC, Popular…">'+
+    '<label>¿De quién es?</label><div class="seg" id="c-w">'+tits.map(function(x){return '<button type="button" class="'+(c.titular===x?'on':'')+'" onclick="setSeg(this)">'+'👤 '+x+'</button>'}).join('')+'</div>'+
+    '<label>Moneda</label>'+seg('c-m',c.moneda)+
+    '<div class="dos"><div><label>Monto</label><input id="c-a" inputmode="decimal" value="'+esc(c.monto)+'"></div>'+
+    '<div><label>Tasa anual (%)</label><input id="c-t" inputmode="decimal" value="'+esc(c.tasa)+'"></div></div>'+
+    '<div class="dos"><div><label>Fecha de inicio</label><input id="c-i" type="date" value="'+esc(c.inicio)+'"></div>'+
+    '<div><label>Vencimiento</label><input id="c-v" type="date" value="'+esc(c.vence)+'"></div></div>'+
+    '<label>Impuesto sobre intereses (%)</label><input id="c-p" inputmode="decimal" value="'+esc(id?c.impuesto:'')+'" placeholder="15 (por defecto)">'+
+    '<div class="s">Por lo general es 15% sobre los intereses. Si su entidad retiene otro porcentaje, cámbienlo aquí.</div>'+
+    '<label>Notas (opcional)</label><input id="c-o" value="'+esc(c.notas)+'" placeholder="Número de CDP, renovación automática…">'+
+    '<div class="acciones"><button class="btn" onclick="guardarCdp(\''+(id||'')+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id?'<button class="btn peligro" onclick="confirmar(\'¿Borrar este CDP del registro?\',function(){llamar(\'borrarCdp\',\''+id+'\')})">Borrar</button>':'')+'</div>');
+}
+function guardarCdp(id){
+  llamar('saveCdp',{id:id,banco:$('c-b').value.trim(),monto:$('c-a').value,moneda:segVal('c-m'),tasa:$('c-t').value,inicio:$('c-i').value,vence:$('c-v').value,impuesto:$('c-p').value.trim(),notas:$('c-o').value,titular:(function(){var t='';[].forEach.call($('c-w').children,function(b,i){if(b.classList.contains('on'))t=['Jose','Dani'][i]});return t})()},function(){cerrar();toast('Guardado')});
+}
+
+function sumarMeses(s,n){var p=s.split('-').map(Number);var d=new Date(p[0],p[1]-1+n,p[2]);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function formRenovar(id){
+  var c=D.cdps.filter(function(x){return x.id===id})[0];
+  var meses=Math.max(1,Math.round(c.plazo/30));
+  abrir('<h3>🔁 Renovar CDP de '+esc(c.banco)+'</h3>'+
+    '<div class="s">Al vencer recibirán '+money(c.monto+c.neto,c.moneda)+' ('+money(c.monto,c.moneda)+' + '+money(c.neto,c.moneda)+' de intereses netos).</div>'+
+    '<label>¿Qué monto reinvierten?</label><div class="seg" id="r-cap"><button type="button" class="on" onclick="setSeg(this);rMonto()">Solo el capital</button><button type="button" onclick="setSeg(this);rMonto()">Capital + intereses</button></div>'+
+    '<label>Banco o entidad</label><input id="r-b" value="'+esc(c.banco)+'">'+
+    '<div class="dos"><div><label>Monto</label><input id="r-a" inputmode="decimal" value="'+c.monto+'"></div><div><label>Nueva tasa (%)</label><input id="r-t" inputmode="decimal" value="'+c.tasa+'"></div></div>'+
+    '<div class="dos"><div><label>Inicio</label><input id="r-i" type="date" value="'+esc(c.vence)+'"></div><div><label>Nuevo vencimiento</label><input id="r-v" type="date" value="'+sumarMeses(c.vence,meses)+'"></div></div>'+
+    '<div class="acciones"><button class="btn" onclick="guardarRenovar(\''+id+'\')">Renovar</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+  window._rc=c;
+}
+function rMonto(){var c=window._rc;var cap=$('r-cap').children[1].classList.contains('on');$('r-a').value=cap?(Math.round((c.monto+c.neto)*100)/100):c.monto}
+function guardarRenovar(id){
+  if(!$('r-v').value)return toast('Falta el vencimiento');
+  llamar('renovarCdp',id,{banco:$('r-b').value.trim(),monto:$('r-a').value,tasa:$('r-t').value,inicio:$('r-i').value,vence:$('r-v').value,capitalizar:$('r-cap').children[1].classList.contains('on')},function(){cerrar();toast('🔁 CDP renovado')});
+}
+
+function confirmar(msg,fn){
+  window._conf=fn;
+  abrir('<h3>'+esc(msg)+'</h3><div class="acciones"><button class="btn peligro" onclick="cerrar();window._conf()">Sí</button><button class="btn sec" onclick="cerrar()">No</button></div>');
+}
+
+function abrirAjustes(){
+  var a=D?D.avisos:{};
+  abrir('<h3>⚙️ Ajustes</h3>'+
+    '<div class="card"><div class="t">✉️ Avisos por correo</div>'+
+    '<div class="s">'+(a.activadosPor?'Activos (revisión diaria a las 7 a. m.). Activados por '+esc(a.activadosPor)+'.':'Todavía no están activos. Basta con que uno de los dos los active.')+
+    (a.ultimaRevision?'<br>Última revisión: '+esc(a.ultimaRevision):'')+'</div>'+
+    '<div class="acciones"><button class="btn chico" onclick="llamar(\'activarAvisos\',function(){toast(\'✉️ Avisos activados\');cerrar()})">'+(a.activadosPor?'Reactivar avisos':'Activar avisos')+'</button>'+
+    '<button class="btn sec chico" onclick="llamar(\'correoPrueba\',function(){toast(\'Correo de prueba enviado\')})">Enviar correo de prueba</button></div></div>'+
+    '<div class="acciones" style="margin-bottom:10px"><button class="btn sec chico" onclick="cerrarSesion()">Cerrar sesión</button></div>'+'<div class="s">Los avisos se envían a los dos correos de la pestaña Config del Sheet. Los datos viven en el Google Sheet "DJ Hogar".</div>'+
+    '<div class="acciones"><button class="btn sec" onclick="cerrar()">Cerrar</button></div>');
+}
+
+/* ---------- inicio y refresco ---------- */
+(__vuelta||Promise.resolve()).then(function(){ if(localStorage.getItem('djToken')) llamar('getAll'); else pedirLogin(); });
+setInterval(function(){ if(document.visibilityState==='visible' && D && localStorage.getItem('djToken') && !$('velo').classList.contains('on')) google.script.run.withSuccessHandler(function(d){D=d;pintar()}).getAll(); },30000);
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && D && localStorage.getItem('djToken')) google.script.run.withSuccessHandler(function(d){D=d;pintar()}).getAll(); });
+</script>
+<style>
+  .barra{height:8px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden;margin-top:8px}
+  .barra i{display:block;height:100%;background:#fff;border-radius:99px}
+  .resumen .full{grid-column:1/-1}
+  .tend{font-size:12px;margin-top:4px;color:var(--gris)}
+  .tend b.sube{color:var(--rojo)} .tend b.baja{color:#1e7a45}
+  .hist{display:flex;align-items:flex-end;gap:6px;height:130px;margin:14px 0 6px;padding-bottom:18px;position:relative}
+  .hist .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+  .hist .b{width:100%;max-width:34px;background:var(--verde);border-radius:6px 6px 0 0;min-height:3px}
+  .hist .c.ult .b{background:var(--acento)}
+  .hist .m{position:absolute;bottom:-18px;font-size:11px;color:var(--gris)}
+  .hfila{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--borde);font-size:14px}
+  .hfila:last-child{border-bottom:0}
+  .chips.sug{margin:8px 0 4px}
+</style>
+
+<script>
+var MESES_L=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function mesCorto(p){var x=String(p).split('-');return MESES_L[Number(x[1])-1]}
+function mesLargo(p){var x=String(p).split('-');return MESES_L[Number(x[1])-1]+' '+x[0]}
+function histDe(id){return (D.casa&&D.casa.historial&&D.casa.historial[id])||[]}
+
+/* ---------- 💡 Pagos con resumen del mes e historial ---------- */
+function pintarPagos(){
+  var L=D.servicios, h='', mes=D.casa?D.casa.mes:'';
+  var R={'₡':{pres:0,pag:0,presPag:0,falta:0,n:0},'$':{pres:0,pag:0,presPag:0,falta:0,n:0}}, pagados=0;
+  L.forEach(function(s){
+    var r=R[s.moneda]; r.n++; r.pres+=s.monto;
+    if(s.pagadoEsteMes){
+      pagados++;
+      var real=histDe(s.id).filter(function(x){return x.periodo===mes})[0];
+      r.pag+=real?real.monto:s.monto; r.presPag+=s.monto;
+    } else r.falta+=s.monto;
+  });
+  var pct=L.length?Math.round(pagados*100/L.length):0;
+  function difTxt(m){var r=R[m],d=r.pag-r.presPag;if(!r.n||!pagados||Math.abs(d)<0.5)return '';
+    return '<div class="s2">'+(d>0?'⚠️ '+money(d,m)+' sobre presupuesto':'✅ '+money(-d,m)+' bajo presupuesto')+' en lo pagado</div>'}
+  $('pagos-resumen').innerHTML=
+    '<div class="card"><div class="k">Ya pagado (real)</div><div class="v">'+money(R['₡'].pag,'₡')+'</div>'+(R['$'].n?'<div class="s2">+ '+money(R['$'].pag,'$')+'</div>':'')+'</div>'+
+    '<div class="card"><div class="k">Falta pagar</div><div class="v">'+money(R['₡'].falta,'₡')+'</div>'+(R['$'].n?'<div class="s2">+ '+money(R['$'].falta,'$')+'</div>':'')+'</div>'+
+    '<div class="card full"><div class="row"><div class="grow"><div class="k">Resumen de '+(mes?mesLargo(mes).toLowerCase():'este mes')+'</div>'+
+      '<div class="v" style="font-size:17px">'+pagados+' de '+L.length+' pagados</div></div>'+
+      '<div style="text-align:right"><div class="k">Presupuesto del mes</div><div class="v" style="font-size:17px">'+money(R['₡'].pres,'₡')+'</div>'+(R['$'].n?'<div class="s2">+ '+money(R['$'].pres,'$')+'</div>':'')+'</div></div>'+
+      '<div class="barra"><i style="width:'+pct+'%"></i></div>'+difTxt('₡')+difTxt('$')+'</div>';
+
+  // 💬 Consejo: pagos variables que se pasaron del presupuesto
+  var pasados=[];
+  L.forEach(function(s){
+    if(s.tipo==='Fijo')return;
+    var real=histDe(s.id).filter(function(x){return x.periodo===mes})[0];
+    if(real && s.monto>0 && real.monto>s.monto*1.05) pasados.push('<b>'+esc(s.nombre)+'</b>: '+money(real.monto,s.moneda)+' contra '+money(s.monto,s.moneda)+' de presupuesto (+'+Math.round((real.monto/s.monto-1)*100)+'%).');
+    else { var H=histDe(s.id); if(H.length>=3){var n=H.filter(function(x){return x.monto>s.monto*1.05}).length; if(n>=Math.ceil(H.length*0.6)) pasados.push('<b>'+esc(s.nombre)+'</b> se pasó del presupuesto en '+n+' de los últimos '+H.length+' meses. Tal vez conviene subir el presupuesto o revisar el consumo.');} }
+  });
+  var consejo=pasados.length?'<div class="card consejo"><div class="t">💬 Ojo con el presupuesto</div><div class="s" style="color:#5c4a00">'+pasados.join('<br>')+'</div></div>':'';
+
+  if(!L.length){$('pagos-lista').innerHTML='<div class="card vacio">Aún no hay servicios.<br>Toca ＋ para agregar luz, agua, internet, alquiler…</div>';return}
+  L.forEach(function(s){
+    var H=histDe(s.id), linea='', fijo=s.tipo==='Fijo';
+    var real=H.filter(function(x){return x.periodo===mes})[0];
+    if(s.pagadoEsteMes && real && !fijo){
+      var d=real.monto-s.monto;
+      linea='<div class="tend">Pagado: <b>'+money(real.monto,s.moneda)+'</b>'+(Math.abs(d)<0.5?' · justo en presupuesto':d>0?' · <b class="sube">▲ '+money(d,s.moneda)+' sobre presupuesto</b>':' · <b class="baja">▼ '+money(-d,s.moneda)+' bajo presupuesto</b>')+'</div>';
+    } else if(!fijo && H.length){
+      var u=H[H.length-1];
+      linea='<div class="tend">Último pago: '+money(u.monto,s.moneda)+' ('+mesCorto(u.periodo)+')</div>';
+    }
+    h+='<div class="card"><div class="row"><div class="grow" onclick="formServicio(\''+s.id+'\')">'+
+      '<div class="t">'+esc(s.nombre)+' <span class="pill gris">'+(fijo?'📌 Fijo':'📊 Variable')+'</span></div><div class="s">Día '+s.dia+' de cada mes · aviso '+s.aviso+' d antes</div>'+linea+
+      '<div style="margin-top:6px">'+estadoPago(s)+'</div></div>'+
+      '<div style="text-align:right"><div class="s">'+(fijo?'Monto':'Presupuesto')+'</div><div class="monto">'+money(s.monto,s.moneda)+'</div></div></div>'+
+      '<div class="acciones">'+(s.pagadoEsteMes
+        ?'<button class="btn ok chico" onclick="confirmar(\'¿Desmarcar el pago de este mes?\',function(){llamar(\'marcarPagado\',\''+s.id+'\',true,null,function(){toast(\'Quedó pendiente otra vez\')})})">✅ Pagado</button>'
+        :'<button class="btn pend chico" onclick="'+'formPago(\''+s.id+'\')'+'">⚠️ Pendiente de pago</button>')+
+      '<button class="btn sec chico" onclick="verHistorial(\''+s.id+'\')">📈 Historial</button>'+
+      '<button class="btn sec chico" onclick="formServicio(\''+s.id+'\')">Editar</button></div></div>';
+  });
+  $('pagos-lista').innerHTML=consejo+h;
+}
+
+function formPago(id){
+  var s=D.servicios.filter(function(x){return x.id===id})[0];
+  abrir('<h3>💡 Registrar pago de '+esc(s.nombre)+'</h3>'+
+    '<div class="s">'+(s.tipo==='Fijo'?'Confirmen el monto que pagaron (ya viene el de siempre). Si este mes fue distinto, cámbienlo.':'Anoten el monto real que pagaron. Lo comparamos con el presupuesto y queda en el historial.')+'</div>'+
+    '<label>Monto pagado ('+s.moneda+')</label><input id="p-m" inputmode="decimal" value="'+s.monto+'">'+
+    '<div class="s">'+(s.tipo==='Fijo'?'Monto de siempre':'Presupuesto')+': '+money(s.monto,s.moneda)+'</div>'+
+    '<div class="acciones"><button class="btn" onclick="guardarPago(\''+id+'\')">✅ Marcar como pagado</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+  setTimeout(function(){var i=$('p-m');i.focus();i.select()},50);
+}
+function guardarPago(id){
+  var m=$('p-m').value;
+  llamar('marcarPagado',id,false,m,function(){cerrar();toast('✅ Marcado como pagado')});
+}
+
+function verHistorial(id){
+  var s=D.servicios.filter(function(x){return x.id===id})[0], H=histDe(id);
+  if(!H.length){abrir('<h3>📈 '+esc(s.nombre)+'</h3><div class="vacio">Todavía no hay pagos registrados.<br>Cada vez que marquen un pago, se guarda aquí el monto real.</div><div class="acciones"><button class="btn sec" onclick="cerrar()">Cerrar</button></div>');return}
+  var pres=s.monto, max=Math.max(pres,Math.max.apply(null,H.map(function(x){return x.monto})))||1;
+  var prom=H.reduce(function(a,x){return a+x.monto},0)/H.length;
+  var sobre=H.filter(function(x){return x.monto>pres+0.5}).length;
+  var lineaPres=pres?'<div style="position:absolute;left:0;right:0;bottom:'+Math.round(18+pres/max*112)+'px;border-top:2px dashed var(--ambar)"></div>':'';
+  var bars=H.map(function(x){var over=pres&&x.monto>pres+0.5;return '<div class="c"><div class="b" style="height:'+Math.max(3,Math.round(x.monto/max*100))+'%;'+(over?'background:var(--rojo)':'')+'" title="'+money(x.monto,s.moneda)+'"></div><span class="m">'+mesCorto(x.periodo)+'</span></div>'}).join('');
+  var filas=H.slice().reverse().map(function(x){var d=x.monto-pres;return '<div class="hfila"><span>'+mesLargo(x.periodo)+(x.por?' <span class="s">· '+esc(x.por)+'</span>':'')+'</span><span><b>'+money(x.monto,s.moneda)+'</b>'+(pres&&Math.abs(d)>=0.5?' <span class="s" style="color:'+(d>0?'var(--rojo)':'#1e7a45')+'">'+(d>0?'+':'−')+money(Math.abs(d),s.moneda)+'</span>':'')+'</span></div>'}).join('');
+  abrir('<h3>📈 '+esc(s.nombre)+'</h3>'+
+    '<div class="s">Presupuesto: <b>'+money(pres,s.moneda)+'</b> · Promedio real: <b>'+money(prom,s.moneda)+'</b><br>'+(sobre?'Se pasaron del presupuesto en <b style="color:var(--rojo)">'+sobre+' de '+H.length+'</b> meses.':'Nunca se han pasado del presupuesto ✅')+'</div>'+
+    '<div class="hist">'+lineaPres+bars+'</div>'+
+    '<div class="s"><span style="display:inline-block;width:14px;border-top:2px dashed var(--ambar);vertical-align:middle"></span> presupuesto · <span style="color:var(--rojo)">■</span> se pasó</div>'+
+    '<div class="card" style="padding:4px 14px;margin-top:8px">'+filas+'</div>'+
+    '<div class="acciones"><button class="btn sec" onclick="cerrar()">Cerrar</button></div>');
+}
+
+/* ---------- 🧰 Casa: mantenimiento y documentos ---------- */
+var SUG_MANT=[['💧','Cambiar filtro de agua',6,'meses'],['🐜','Fumigación',6,'meses'],['🚗','Servicio del carro',6,'meses'],['❄️','Limpieza del aire acondicionado',6,'meses'],['🧯','Revisar extintor',1,'años'],['🌧️','Limpiar canoas',1,'años'],['🔥','Revisar cilindro de gas',3,'meses']];
+var SUG_DOC=[['🚗','Marchamo','Vehículo','12-31'],['🔧','Revisión técnica (RTV)','Vehículo',''],['🪪','Licencia de conducir','Personal',''],['🛂','Pasaporte','Personal',''],['🪪','Cédula','Personal',''],['🛡️','Seguro','Seguro',''],['🧾','Garantía','Garantía','']];
+
+function pillDias(d,aviso,txtFecha){
+  if(d===null)return '<span class="pill gris">Sin fecha</span>';
+  if(d<0)return '<span class="pill rojo">⚠️ Atrasado '+(-d)+' d</span>';
+  if(d===0)return '<span class="pill rojo">Hoy</span>';
+  if(d<=aviso)return '<span class="pill ambar">En '+d+' d · '+txtFecha+'</span>';
+  return '<span class="pill gris">'+txtFecha+'</span>';
+}
+
+function pintarCasa(){
+  if(!D.casa)return;
+  var M=D.casa.mantenimiento.filter(function(m){return !m.hecha}), HECHAS=D.casa.mantenimiento.filter(function(m){return m.hecha}).sort(function(a,b){return b.ultima.localeCompare(a.ultima)}), Dc=D.casa.documentos;
+  var pendM=M.filter(function(m){return m.unaVez||m.dias<=m.aviso}).length, pendD=Dc.filter(function(d){return d.dias!==null&&d.dias<=d.aviso}).length;
+  $('casa-resumen').innerHTML=
+    '<div class="card"><div class="k">Mantenimiento</div><div class="v">'+(pendM?pendM+' por hacer':'Al día ✓')+'</div><div class="s2">'+M.length+' tarea'+(M.length===1?'':'s')+'</div></div>'+
+    '<div class="card"><div class="k">Documentos</div><div class="v">'+(pendD?pendD+' por vencer':'Al día ✓')+'</div><div class="s2">'+Dc.length+' registrado'+(Dc.length===1?'':'s')+'</div></div>';
+
+  var hM=M.map(function(m){
+    if(m.unaVez) return '<div class="card"><div class="row"><div class="grow" onclick="formMant(\''+m.id+'\')"><div class="t">🔧 '+esc(m.tarea)+'</div>'+
+      '<div class="s">Una sola vez'+(m.limite?' · para el '+fecha(m.limite):' · sin fecha límite')+'</div>'+
+      (m.notas?'<div class="s">📝 '+esc(m.notas)+'</div>':'')+
+      '<div style="margin-top:6px">'+(m.limite?pillDias(m.dias,m.aviso,fecha(m.limite)):'<span class="pill ambar">Pendiente</span>')+'</div></div></div>'+
+      '<div class="acciones"><button class="btn pend chico" onclick="llamar(\'hechoMant\',\''+m.id+'\',false,function(){toast(\'✔️ Listo, quedó en arreglos hechos\')})">✔️ Listo</button>'+
+      '<button class="btn sec chico" onclick="formMant(\''+m.id+'\')">Editar</button></div></div>';
+    return '<div class="card"><div class="row"><div class="grow" onclick="formMant(\''+m.id+'\')"><div class="t">'+esc(m.tarea)+'</div>'+
+      '<div class="s">Cada '+m.cada+' '+m.unidad+(m.ultima?' · última vez '+fecha(m.ultima):' · sin registrar')+'</div>'+
+      (m.notas?'<div class="s">📝 '+esc(m.notas)+'</div>':'')+
+      '<div style="margin-top:6px">'+(m.ultima?pillDias(m.dias,m.aviso,fecha(m.proxima)):'<span class="pill ambar">Anoten cuándo fue la última vez</span>')+'</div></div></div>'+
+      '<div class="acciones"><button class="btn'+(m.dias<=m.aviso?' pend':' sec')+' chico" onclick="llamar(\'hechoMant\',\''+m.id+'\',function(){toast(\'✔️ Listo, se reinicia el conteo\')})">✔️ Hecho hoy</button>'+
+      '<button class="btn sec chico" onclick="formMant(\''+m.id+'\')">Editar</button></div></div>';
+  }).join('');
+  var usados={};M.forEach(function(m){usados[String(m.tarea).toLowerCase()]=1});
+  var sugM=SUG_MANT.filter(function(x){return !usados[x[1].toLowerCase()]}).map(function(x,i){return '<button class="chip" onclick="formMant(null,'+SUG_MANT.indexOf(x)+')">'+x[0]+' '+x[1]+'</button>'}).join('');
+  var hH=HECHAS.slice(0,15).map(function(m){return '<div class="hfila"><span>✅ '+esc(m.tarea)+'</span><span class="s">'+fecha(m.ultima)+' <button class="x" style="border:0;background:none;color:var(--gris)" onclick="formMant(\''+m.id+'\')">✏️</button></span></div>'}).join('');
+  $('mant-lista').innerHTML=(hM||'<div class="card vacio">Aún no hay tareas.<br>Toquen una sugerencia o el ＋.</div>')+
+    '<div class="acciones" style="margin:0 0 10px"><button class="btn sec chico" onclick="formMant(null,null,true)">🔧 Agregar arreglo de una sola vez</button></div>'+
+    (sugM?'<div class="s">Sugerencias (un toque para agregar):</div><div class="chips sug">'+sugM+'</div>':'')+
+    (hH?'<h2 style="margin-top:16px;font-size:16px">✅ Arreglos hechos</h2><div class="card" style="padding:4px 14px">'+hH+'</div>':'');
+
+  var hD=Dc.map(function(d){
+    return '<div class="card"><div class="row"><div class="grow" onclick="formDoc(\''+d.id+'\')"><div class="t">'+esc(d.nombre)+'</div>'+
+      '<div class="s">'+(d.tipo?esc(d.tipo)+' · ':'')+'vence '+fecha(d.vence)+' · aviso '+d.aviso+' d antes</div>'+
+      (d.notas?'<div class="s">📝 '+esc(d.notas)+'</div>':'')+
+      '<div style="margin-top:6px">'+(d.dias<0?'<span class="pill rojo">⚠️ Venció hace '+(-d.dias)+' d</span>':pillDias(d.dias,d.aviso,'Faltan '+d.dias+' d'))+'</div></div></div>'+
+      '<div class="acciones"><button class="btn'+(d.dias!==null&&d.dias<=d.aviso?' pend':' sec')+' chico" onclick="formDoc(\''+d.id+'\',null,true)">🔄 Renovado</button>'+
+      '<button class="btn sec chico" onclick="formDoc(\''+d.id+'\')">Editar</button></div></div>';
+  }).join('');
+  var usadosD={};Dc.forEach(function(d){usadosD[String(d.nombre).toLowerCase()]=1});
+  var sugD=SUG_DOC.filter(function(x){return !usadosD[x[1].toLowerCase()]}).map(function(x){return '<button class="chip" onclick="formDoc(null,'+SUG_DOC.indexOf(x)+')">'+x[0]+' '+x[1]+'</button>'}).join('');
+  $('docs-lista').innerHTML=(hD||'<div class="card vacio">Aún no hay documentos.<br>Agreguen marchamo, seguros, pasaportes o garantías.</div>')+
+    (sugD?'<div class="s">Sugerencias:</div><div class="chips sug">'+sugD+'</div>':'');
+}
+
+function elegirNuevoCasa(){
+  abrir('<h3>¿Qué quieren agregar?</h3><div class="acciones" style="flex-direction:column">'+
+    '<button class="btn" onclick="formMant()">🔁 Tarea que se repite</button>'+
+    '<button class="btn" onclick="formMant(null,null,true)">🔧 Arreglo de una sola vez</button>'+
+    '<button class="btn" onclick="formDoc()">📄 Documento o vencimiento</button>'+
+    '<button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+}
+
+function opcionesUnidad(u){return ['días','semanas','meses','años'].map(function(x){return '<option'+(x===u?' selected':'')+'>'+x+'</option>'}).join('')}
+
+function formMant(id,sug,unaVez){
+  var m=id?D.casa.mantenimiento.filter(function(x){return x.id===id})[0]
+    :(sug!=null?{tarea:SUG_MANT[sug][1],cada:SUG_MANT[sug][2],unidad:SUG_MANT[sug][3],ultima:'',aviso:7,notas:''}:{tarea:'',cada:6,unidad:unaVez?'una vez':'meses',ultima:'',limite:'',aviso:unaVez?3:7,notas:''});
+  var uv=m.unidad==='una vez';
+  abrir('<h3>'+(id?'Editar tarea':'🧰 Nueva tarea')+'</h3>'+
+    '<label>Tarea</label><input id="m-t" value="'+esc(m.tarea)+'" placeholder="'+(uv?'Arreglar gotera, cambiar bombillo…':'Filtro de agua, fumigación…')+'">'+
+    '<label>¿Cada cuánto?</label><div class="seg" id="m-tipo"><button type="button" class="'+(uv?'':'on')+'" onclick="setSeg(this);tipoMant()">🔁 Se repite</button><button type="button" class="'+(uv?'on':'')+'" onclick="setSeg(this);tipoMant()">🔧 Una sola vez</button></div>'+
+    '<div id="m-unavez" style="display:'+(uv?'block':'none')+'"><label>Fecha límite (opcional)</label><input id="m-f" type="date" value="'+esc(m.limite||'')+'">'+
+    '<div class="s">Si le ponen fecha, les llega un correo antes. Cuando lo arreglen, toquen "✔️ Listo" y pasa a arreglos hechos.</div>'+
+    (id&&m.hecha?'<div class="acciones"><button class="btn sec chico" onclick="cerrar();llamar(\'hechoMant\',\''+id+'\',true,function(){toast(\'Quedó pendiente otra vez\')})">↩️ Marcar como pendiente otra vez</button></div>':'')+'</div>'+
+    '<div id="m-repite" style="display:'+(uv?'none':'block')+'"><div class="dos"><div><label>Cada</label><input id="m-c" type="number" min="1" inputmode="numeric" value="'+esc(m.cada)+'"></div>'+
+    '<div><label>&nbsp;</label><select id="m-u">'+opcionesUnidad(m.unidad)+'</select></div></div>'+
+    '<label>Última vez que se hizo</label><input id="m-l" type="date" value="'+esc(m.ultima)+'">'+
+    '<div class="s">Si no se acuerdan, déjenlo vacío y toquen "Hecho hoy" la próxima vez.</div></div>'+
+    '<label>Avisar por correo cuántos días antes</label><input id="m-a" type="number" min="0" inputmode="numeric" value="'+esc(m.aviso)+'">'+
+    '<label>Notas (opcional)</label><input id="m-n" value="'+esc(m.notas)+'" placeholder="Marca del filtro, teléfono del técnico…">'+
+    '<div class="acciones"><button class="btn" onclick="guardarMant(\''+(id||'')+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id?'<button class="btn peligro" onclick="confirmar(\'¿Borrar esta tarea?\',function(){llamar(\'borrarMant\',\''+id+'\')})">Borrar</button>':'')+'</div>');
+}
+function tipoMant(){var uv=$('m-tipo').children[1].classList.contains('on');$('m-unavez').style.display=uv?'block':'none';$('m-repite').style.display=uv?'none':'block'}
+function guardarMant(id){
+  var uv=$('m-tipo').children[1].classList.contains('on');
+  llamar('saveMant',{id:id,tarea:$('m-t').value.trim(),cada:$('m-c').value,unidad:uv?'una vez':$('m-u').value,ultima:uv?'':$('m-l').value,limite:uv?$('m-f').value:'',aviso:$('m-a').value,notas:$('m-n').value},function(){cerrar();toast('Guardado')});
+}
+
+function formDoc(id,sug,renovar){
+  var d;
+  if(id)d=D.casa.documentos.filter(function(x){return x.id===id})[0];
+  else if(sug!=null){var x=SUG_DOC[sug];var v='';if(x[3]){var y=Number(D.hoy.slice(0,4));v=y+'-'+x[3];if(v<D.hoy)v=(y+1)+'-'+x[3];}d={nombre:x[1],tipo:x[2],vence:v,aviso:30,notas:''}}
+  else d={nombre:'',tipo:'',vence:'',aviso:30,notas:''};
+  abrir('<h3>'+(renovar?'🔄 '+esc(d.nombre)+': nueva fecha':id?'Editar documento':'📄 Nuevo documento o vencimiento')+'</h3>'+
+    (renovar?'<div class="s">Pongan la fecha en que vence el documento renovado. Los avisos se reinician solos.</div>':'')+
+    '<label>Nombre</label><input id="d-n" value="'+esc(d.nombre)+'" placeholder="Marchamo, pasaporte de Dani, seguro del carro…">'+
+    '<label>Tipo (opcional)</label><input id="d-t" value="'+esc(d.tipo)+'" placeholder="Vehículo, Personal, Seguro, Garantía…">'+
+    '<label>Fecha de vencimiento</label><input id="d-v" type="date" value="'+esc(d.vence)+'">'+
+    '<label>Primer aviso cuántos días antes</label><input id="d-a" type="number" min="0" inputmode="numeric" value="'+esc(d.aviso)+'">'+
+    '<div class="s">Les llega un correo en esa fecha y otro 7 días antes del vencimiento.</div>'+
+    '<label>Notas (opcional)</label><input id="d-o" value="'+esc(d.notas)+'" placeholder="Número de póliza, dónde está guardado…">'+
+    '<div class="acciones"><button class="btn" onclick="guardarDoc(\''+(id||'')+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id&&!renovar?'<button class="btn peligro" onclick="confirmar(\'¿Borrar este documento?\',function(){llamar(\'borrarDoc\',\''+id+'\')})">Borrar</button>':'')+'</div>');
+  if(renovar)setTimeout(function(){$('d-v').focus()},50);
+}
+function guardarDoc(id){
+  llamar('saveDoc',{id:id,nombre:$('d-n').value.trim(),tipo:$('d-t').value.trim(),vence:$('d-v').value,aviso:$('d-a').value,notas:$('d-o').value},function(){cerrar();toast('Guardado')});
+}
+</script>
+
+<style>
+  .logros{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 12px}
+  .logro{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:8px 2px;text-align:center}
+  .logro .e{font-size:24px;filter:grayscale(1);opacity:.45}
+  .logro .n{font-size:12px;font-weight:700;color:var(--gris)}
+  .logro .f{font-size:10px;color:var(--gris);min-height:12px}
+  .logro.ok{background:var(--verde-claro);border-color:var(--verde)}
+  .logro.ok .e{filter:none;opacity:1} .logro.ok .n{color:var(--verde-osc)}
+  .logro.sig{border:2px dashed var(--verde)}
+  .chip.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+  .gfila{display:flex;gap:6px;margin-bottom:6px} .gfila input{margin:0}
+  .gfila .c{flex:1} .gfila .m{width:90px} .gfila button{border:0;background:#fbe7e6;color:var(--rojo);border-radius:8px;padding:0 10px;font-size:16px}
+</style>
+
+<script>
+/* ---------- 🛟 Fondo de emergencia ---------- */
+var LOGRO_EMOJI={1:'🌱',3:'🥉',6:'🥈',9:'🥇',12:'🏆'};
+var LUGAR_EMOJI={'CDP':'🏦','Multimoney':'📱','Sobre BCR':'✉️','Efectivo':'💵','Cuenta de ahorro':'🏧','Otro':'📦'};
+function etiqMeta(m){return m===12?'1 año':m===1?'1 mes':m+' meses'}
+function logrosOk(){return D&&D.fondo?D.fondo.metas.filter(function(m){return m.logrado}).length:0}
+function bolsillo(id){return D.fondo.bolsillos.filter(function(b){return b.id===id})[0]}
+
+function pintarFondo(){
+  var F=D.fondo; if(!F||!$('fondo-resumen'))return;
+  var sig=F.metas.filter(function(m){return !m.logrado})[0];
+  var ant=F.metas.filter(function(m){return m.logrado}).slice(-1)[0];
+  var desde=ant?ant.meta:0, pct=sig?Math.max(0,Math.min(100,(F.saldo-desde)/(sig.meta-desde)*100)):100;
+  var hayCol=F.bolsillos.some(function(b){return b.moneda==='₡'});
+  $('fondo-resumen').innerHTML=
+    '<div class="card"><div class="k">Total del fondo'+(hayCol?' (equivalente)':'')+'</div><div class="v">'+money(F.saldo,'$')+'</div>'+
+      (hayCol?'<div class="s2">'+money(F.totales['$'],'$')+' en dólares<br>'+money(F.totales['₡'],'₡')+' en colones</div>':'')+'</div>'+
+    '<div class="card"><div class="k">Meses cubiertos</div><div class="v">'+(F.meses).toFixed(1).replace('.',',')+'</div><div class="s2">de 12 · base '+money(F.base,'$')+'/mes</div></div>'+
+    '<div class="card full">'+(sig
+      ?'<div class="row"><div class="grow"><div class="k">Próxima meta: '+etiqMeta(sig.meses)+'</div><div class="v" style="font-size:17px">'+money(sig.meta,'$')+'</div></div>'+
+        '<div style="text-align:right"><div class="k">Faltan</div><div class="v" style="font-size:17px">'+money(Math.max(0,sig.meta-F.saldo),'$')+'</div></div></div>'+
+        '<div class="barra"><i style="width:'+pct+'%"></i></div>'
+      :'<div class="t" style="color:#fff">🏆 ¡Fondo completo! Tienen 1 año de gastos cubierto.</div>')+
+      '<div class="s2" style="margin-top:8px" onclick="formTcFondo()">💱 Los colones se cuentan a ₡'+F.tc+' por dólar solo para medir las metas (no se convierte nada). <u>Cambiar</u></div></div>';
+
+  $('fondo-logros').innerHTML=F.metas.map(function(m){
+    var cls=m.logrado?'ok':(sig&&sig.meses===m.meses?'sig':'');
+    return '<div class="logro '+cls+'"><div class="e">'+LOGRO_EMOJI[m.meses]+'</div><div class="n">'+etiqMeta(m.meses)+'</div>'+
+      '<div class="f">'+(m.logrado?'✓ '+fecha(m.fecha).replace(/ \d{4}$/,''):money(m.meta,'$').replace(/,00$/,''))+'</div></div>';
+  }).join('');
+
+  // 👛 Bolsillos
+  $('fondo-bolsillos').innerHTML=(F.bolsillos.length?F.bolsillos.map(function(b){
+    return '<div class="card"><div class="row"><div class="grow" onclick="formBolsillo(\''+b.id+'\')"><div class="t">'+(LUGAR_EMOJI[b.lugar]||'📦')+' '+esc(b.nombre)+'</div>'+
+      '<div class="s">'+esc(b.lugar)+(b.detalle?' · '+esc(b.detalle):'')+'</div>'+(b.titular?'<div style="margin-top:4px"><span class="pill gris">👤 '+esc(b.titular)+'</span></div>':'')+'</div>'+
+      '<div style="text-align:right"><div class="monto">'+money(b.saldo,b.moneda)+'</div>'+(b.moneda==='₡'?'<div class="s">≈ '+money(b.saldo/F.tc,'$')+'</div>':'')+'</div></div>'+
+      '<div class="acciones"><button class="btn chico" onclick="formFondo(\'Aporte\',\''+b.id+'\')">➕ Aporte</button>'+
+      '<button class="btn sec chico" onclick="formFondo(\'Retiro\',\''+b.id+'\')">➖ Retiro</button>'+
+      '<button class="btn sec chico" onclick="formFondo(\'Saldo\',\''+b.id+'\')">🧾 Saldo</button></div></div>';
+  }).join(''):'<div class="card vacio">Todavía no hay bolsillos.<br>Agreguen dónde tienen guardado el fondo: un CDP, Multimoney, un sobre del BCR, efectivo…</div>')+
+    '<button class="btn sec chico" onclick="formBolsillo()">＋ Agregar bolsillo</button>';
+
+  // 💬 Consejo
+  var tips=[];
+  if(!F.bolsillos.length) tips.push('Creen un bolsillo por cada lugar donde tengan plata del fondo y pongan el saldo de hoy. Lo ideal es que se pueda sacar rápido: cuenta de ahorro, Multimoney o un CDP corto.');
+  else if(sig){
+    if(F.ritmo>0){var n=Math.ceil((sig.meta-F.saldo)/F.ritmo);tips.push('Al ritmo de los últimos 3 meses (≈ '+money(F.ritmo,'$')+' al mes), llegan a <b>'+etiqMeta(sig.meses)+'</b> en unos <b>'+n+' '+(n===1?'mes':'meses')+'</b>.');}
+    else if(F.movs.some(function(x){return x.tipo!=='Saldo'})) tips.push('En los últimos 3 meses no ha crecido el fondo. Un aporte automático fijo el día de pago ayuda mucho, aunque sea pequeño.');
+    if(F.meses<3) tips.push('La primera meta importante son 3 meses: cubre la mayoría de imprevistos (carro, salud, mascotas).');
+  }
+  var cdpLargo=F.bolsillos.filter(function(b){return b.lugar==='CDP'}).length&&F.bolsillos.every(function(b){return b.lugar==='CDP'});
+  if(cdpLargo) tips.push('Todo el fondo está en CDPs. Conviene dejar al menos un mes de gastos en algo que puedan sacar el mismo día.');
+  $('fondo-consejo').innerHTML=tips.length?'<div class="card consejo"><div class="t">💬 Consejo</div><div class="s" style="color:#5c4a00">'+tips.join('<br>')+'</div></div>':'';
+
+  $('fondo-gastos').innerHTML='<div class="card"><div class="row"><div class="grow"><div class="t">📋 Gastos compartidos al mes</div><div class="s">'+F.gastos.length+' conceptos · es la base de las metas</div></div>'+
+    '<div class="monto">'+money(F.base,'$')+'</div></div>'+
+    '<div class="acciones"><button class="btn sec chico" onclick="verGastosFondo()">Ver detalle</button><button class="btn sec chico" onclick="formGastosFondo()">Editar</button></div></div>';
+
+  $('fondo-movs').innerHTML=F.movs.length?'<div class="card">'+F.movs.map(function(x){
+    var signo=x.tipo==='Aporte'?'+':x.tipo==='Retiro'?'−':'=';
+    var col=x.tipo==='Retiro'?'var(--rojo)':x.tipo==='Aporte'?'#1e7a45':'var(--gris)';
+    return '<div class="hfila" onclick="confirmar(\'¿Borrar este movimiento?\',function(){llamar(\'borrarFondo\',\''+x.id+'\')})"><span>'+fecha(x.fecha)+' · '+(x.tipo==='Saldo'?'Saldo':x.tipo)+
+      '<br><span class="s">'+esc(x.bolsilloNombre)+(x.nota?' · '+esc(x.nota):'')+(x.por?' · '+esc(x.por):'')+'</span></span>'+
+      '<span style="text-align:right"><b style="color:'+col+'">'+signo+' '+money(x.monto,x.moneda)+'</b><br><span class="s">queda '+money(x.saldo,x.moneda)+'</span></span></div>';
+  }).join('')+'</div><div class="s" style="text-align:center">Toquen un movimiento para borrarlo.</div>'
+    :'<div class="card vacio">Todavía no hay movimientos.</div>';
+}
+
+function formBolsillo(id){
+  var b=id?bolsillo(id):{moneda:'$',lugar:'Cuenta de ahorro',titular:(D.usuario.nombre==='Jose'||D.usuario.nombre==='Dani')?D.usuario.nombre:''};
+  abrir('<h3>👛 '+(id?'Editar bolsillo':'Nuevo bolsillo')+'</h3>'+
+    '<label>Nombre</label><input id="b-n" placeholder="Ej: Ahorro emergencia colones" value="'+esc(b.nombre||'')+'">'+
+    '<label>¿De quién es?</label><div class="seg" id="b-w">'+['Jose','Dani'].map(function(x){return '<button type="button" class="'+(b.titular===x?'on':'')+'" onclick="setSeg(this)">👤 '+x+'</button>'}).join('')+'</div>'+
+    '<label>Moneda</label><div class="seg" id="b-m"><button type="button" class="'+(b.moneda==='₡'?'on':'')+'" onclick="setSeg(this)">₡ Colones</button><button type="button" class="'+(b.moneda==='$'?'on':'')+'" onclick="setSeg(this)">$ Dólares</button></div>'+
+    '<label>¿Dónde está?</label><div class="chips" id="b-l">'+D.fondo.lugares.map(function(l){return '<button type="button" data-l="'+l+'" class="chip'+(l===b.lugar?' on':'')+'" onclick="[].forEach.call(this.parentNode.children,function(x){x.classList.remove(\'on\')});this.classList.add(\'on\')">'+LUGAR_EMOJI[l]+' '+l+'</button>'}).join('')+'</div>'+
+    '<label>Detalle (banco, número de sobre…)</label><input id="b-d" placeholder="Ej: BAC, vence 15 ene" value="'+esc(b.detalle||'')+'">'+
+    (id?'':'<label>Saldo de hoy</label><input id="b-s" inputmode="decimal" placeholder="0">')+
+    '<div class="acciones"><button class="btn" onclick="guardarBolsillo(\''+(id||'')+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id?'<button class="btn peligro" onclick="confirmar(\'¿Borrar este bolsillo y todos sus movimientos?\',function(){llamar(\'borrarBolsillo\',\''+id+'\')})">Borrar</button>':'')+'</div>');
+}
+function guardarBolsillo(id){
+  var antes=logrosOk(), l=$('b-l').querySelector('.on');
+  llamar('saveBolsillo',{id:id,nombre:$('b-n').value.trim(),moneda:segVal('b-m')==='$'?'$':'₡',lugar:l?l.dataset.l:'Otro',detalle:$('b-d').value.trim(),titular:(function(){var t='';[].forEach.call($('b-w').children,function(x,i){if(x.classList.contains('on'))t=['Jose','Dani'][i]});return t})(),saldo:$('b-s')?$('b-s').value:''},function(){cerrar();celebrar(antes)||toast('✅ Guardado')});
+}
+function formTcFondo(){
+  abrir('<h3>💱 Tipo de cambio de referencia</h3><div class="s">Solo sirve para sumar los colones a las metas en dólares. No cambia ni convierte la plata.</div>'+
+    '<label>Colones por dólar</label><input id="t-c" inputmode="decimal" value="'+D.fondo.tc+'">'+
+    '<div class="acciones"><button class="btn" onclick="llamar(\'setTipoCambioFondo\',$(\'t-c\').value,function(){cerrar();toast(\'✅ Tipo de cambio actualizado\')})">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+}
+
+function formFondo(tipo,bid){
+  tipo=tipo||'Aporte'; var F=D.fondo;
+  if(!F.bolsillos.length){formBolsillo();return}
+  bid=bid||F.bolsillos[0].id; var b=bolsillo(bid);
+  var tit={Aporte:'➕ Registrar aporte',Retiro:'➖ Registrar retiro',Saldo:'🧾 Actualizar saldo'}[tipo];
+  var ayuda={Aporte:'Lo que le metieron a este bolsillo.',Retiro:'Lo que sacaron para una emergencia.',Saldo:'Pongan cuánto hay hoy en total en este bolsillo. Sirve para cuadrar con el banco.'}[tipo];
+  abrir('<h3>🛟 '+tit+'</h3>'+
+    '<div class="seg" id="f-tipo">'+['Aporte','Retiro','Saldo'].map(function(t){return '<button type="button" class="'+(t===tipo?'on':'')+'" onclick="formFondo(\''+t+'\',$(\'f-b\').value)">'+(t==='Saldo'?'Saldo total':t)+'</button>'}).join('')+'</div>'+
+    '<div class="s" style="margin-top:8px">'+ayuda+'</div>'+
+    '<label>Bolsillo</label><select id="f-b" onchange="formFondo(\''+tipo+'\',this.value)">'+F.bolsillos.map(function(x){return '<option value="'+x.id+'"'+(x.id===bid?' selected':'')+'>'+(LUGAR_EMOJI[x.lugar]||'')+' '+esc(x.nombre)+' ('+x.moneda+')</option>'}).join('')+'</select>'+
+    '<label>'+(tipo==='Saldo'?'Saldo total':'Monto')+' ('+b.moneda+')</label><input id="f-m" inputmode="decimal" placeholder="0" value="'+(tipo==='Saldo'&&b.saldo?b.saldo:'')+'">'+
+    '<label>Fecha</label><input id="f-f" type="date" value="'+D.hoy+'">'+
+    '<label>Nota (opcional)</label><input id="f-n" placeholder="'+(tipo==='Retiro'?'Ej: reparación del carro':'Ej: aguinaldo')+'">'+
+    '<div class="acciones"><button class="btn" onclick="guardarFondo(\''+tipo+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+  setTimeout(function(){$('f-m').focus()},50);
+}
+function celebrar(antes){
+  var nuevos=D.fondo.metas.filter(function(m){return m.logrado}).slice(antes);
+  if(!nuevos.length)return false;
+  var m=nuevos[nuevos.length-1];
+  abrir('<div style="text-align:center;padding:10px 0"><div style="font-size:64px">'+LOGRO_EMOJI[m.meses]+'</div><h3>🎉 ¡Logro desbloqueado!</h3>'+
+    '<div class="s">Su fondo ya cubre <b>'+etiqMeta(m.meses)+'</b> de gastos compartidos ('+money(m.meta,'$')+').'+(m.meses<12?' ¡Vamos por la siguiente!':' ¡Fondo completo!')+'</div>'+
+    '<div class="acciones" style="justify-content:center"><button class="btn" onclick="cerrar()">¡Genial!</button></div></div>');
+  return true;
+}
+function guardarFondo(tipo){
+  var antes=logrosOk();
+  llamar('registrarFondo',{tipo:tipo,bolsillo:$('f-b').value,monto:$('f-m').value,fecha:$('f-f').value,nota:$('f-n').value.trim()},function(){
+    cerrar(); celebrar(antes)||toast('✅ Guardado');
+  });
+}
+
+function verGastosFondo(){
+  var F=D.fondo;
+  abrir('<h3>📋 Gastos compartidos al mes</h3>'+
+    '<div class="card">'+F.gastos.map(function(g){return '<div class="hfila"><span>'+esc(g.concepto)+'</span><b>'+money(g.monto,'$')+'</b></div>'}).join('')+
+    '<div class="hfila"><b>Total</b><b>'+money(F.base,'$')+'</b></div></div>'+
+    '<div class="acciones"><button class="btn" onclick="formGastosFondo()">Editar</button><button class="btn sec" onclick="cerrar()">Cerrar</button></div>');
+}
+function filaGasto(g){
+  return '<div class="gfila"><input class="c" placeholder="Concepto" value="'+esc(g.concepto||'')+'" data-id="'+esc(g.id||'')+'">'+
+    '<input class="m" inputmode="decimal" placeholder="$" value="'+(g.monto!=null?g.monto:'')+'" oninput="totalGastos()">'+
+    '<button type="button" onclick="this.parentNode.remove();totalGastos()">✕</button></div>';
+}
+function formGastosFondo(){
+  abrir('<h3>📋 Editar gastos del mes</h3><div class="s">Estos montos (en $) son la base del fondo: 1 mes = la suma de todo.</div>'+
+    '<div id="g-lista" style="margin-top:10px">'+D.fondo.gastos.map(filaGasto).join('')+'</div>'+
+    '<button class="btn sec chico" onclick="$(\'g-lista\').insertAdjacentHTML(\'beforeend\',filaGasto({}))">＋ Agregar gasto</button>'+
+    '<div class="t" style="margin-top:10px">Total: <span id="g-total"></span></div>'+
+    '<div class="acciones"><button class="btn" onclick="guardarGastosFondo()">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+  totalGastos();
+}
+function leerGastos(){
+  return [].map.call($('g-lista').querySelectorAll('.gfila'),function(r){var i=r.querySelectorAll('input');return {id:i[0].dataset.id,concepto:i[0].value.trim(),monto:Number(String(i[1].value).replace(/[^0-9.]/g,''))||0}});
+}
+function totalGastos(){var t=leerGastos().reduce(function(a,g){return a+g.monto},0);if($('g-total'))$('g-total').textContent=money(t,'$')}
+function guardarGastosFondo(){llamar('saveFondoGastos',leerGastos(),function(){cerrar();toast('✅ Base del fondo actualizada')})}
+</script>
+
+</body>
+</html>
