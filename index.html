@@ -167,7 +167,6 @@ var __vuelta = (function(){
 <div class="cargando" id="cargando"></div>
 <header>
   <div><h1>🛠️ DJ Hogar</h1><div class="hola" id="hola">Cargando…</div></div>
-  <button onclick="abrirAjustes()" aria-label="Ajustes">⚙️</button>
 </header>
 
 <main>
@@ -231,6 +230,12 @@ var __vuelta = (function(){
     <p class="s" id="frec-ayuda">Toca uno para agregarlo a la lista.</p>
     <div class="chips" id="frec-lista"></div>
   </section>
+
+  <!-- ⚙️ CONFIGURACIÓN -->
+  <section class="tab" id="tab-ajustes">
+    <h2>⚙️ Configuración</h2>
+    <div id="ajustes-cuerpo"></div>
+  </section>
 </main>
 
 <button class="fab" id="fab" onclick="fab()">＋</button>
@@ -242,6 +247,7 @@ var __vuelta = (function(){
   <button data-tab="fondo" onclick="ir('fondo')"><span class="i">🛟</span>Fondo</button>
   <button data-tab="nutri" onclick="ir('nutri')"><span class="i">🥗</span>Nutrición</button>
   <button data-tab="super" onclick="ir('super')"><span class="i">🛒</span>Súper</button>
+  <button data-tab="ajustes" onclick="ir('ajustes')"><span class="i">⚙️</span>Ajustes</button>
 </nav>
 
 <div class="velo" id="velo" onclick="if(event.target===this)cerrar()"><div class="hoja" id="hoja"></div></div>
@@ -281,7 +287,7 @@ function ir(t){
   TAB=t;
   document.querySelectorAll('.tab').forEach(function(s){s.classList.toggle('on',s.id==='tab-'+t)});
   document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t)});
-  $('fab').style.display=t==='super'||t==='nutri'?'none':'block';
+  $('fab').style.display=t==='super'||t==='nutri'||t==='ajustes'?'none':'block';
   window.scrollTo(0,0);
 }
 function fab(){ if(TAB==='pagos')formServicio(); else if(TAB==='cdps')formCdp(); else if(TAB==='casa')elegirNuevoCasa(); else if(TAB==='fondo')formFondo('Aporte'); }
@@ -291,7 +297,7 @@ function cerrar(){$('velo').classList.remove('on')}
 /* ---------- pintar ---------- */
 function pintar(){
   $('hola').textContent='Hola, '+D.usuario.nombre+' 👋';
-  pintarPagos(); pintarCasa(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function')pintarNutri();
+  pintarPagos(); pintarCasa(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function'){pintarNutri();pintarAjustes()}
 }
 
 function estadoPago(s){
@@ -453,16 +459,26 @@ function confirmar(msg,fn){
   abrir('<h3>'+esc(msg)+'</h3><div class="acciones"><button class="btn peligro" onclick="cerrar();window._conf()">Sí</button><button class="btn sec" onclick="cerrar()">No</button></div>');
 }
 
-function abrirAjustes(){
-  var a=D?D.avisos:{};
-  abrir('<h3>⚙️ Ajustes</h3>'+(D?pushTarjeta():'')+
+function pintarAjustes(){
+  var a=D.avisos;
+  $('ajustes-cuerpo').innerHTML=
+    (typeof pushTarjeta==='function'?pushTarjeta():'')+
     '<div class="card"><div class="t">✉️ Avisos por correo</div>'+
     '<div class="s">'+(a.activadosPor?'Activos (revisión diaria a las 7 a. m.). Activados por '+esc(a.activadosPor)+'.':'Todavía no están activos. Basta con que uno de los dos los active.')+
-    (a.ultimaRevision?'<br>Última revisión: '+esc(a.ultimaRevision):'')+'</div>'+
-    '<div class="acciones"><button class="btn chico" onclick="llamar(\'activarAvisos\',function(){toast(\'✉️ Avisos activados\');cerrar()})">'+(a.activadosPor?'Reactivar avisos':'Activar avisos')+'</button>'+
+    (a.ultimaRevision?'<br>Última revisión: '+esc(a.ultimaRevision):'')+'<br>Se envían a los dos correos.</div>'+
+    '<div class="acciones"><button class="btn sec chico" onclick="llamar(\'activarAvisos\',function(){toast(\'✉️ Avisos activados\')})">'+(a.activadosPor?'Reactivar avisos':'Activar avisos')+'</button>'+
     '<button class="btn sec chico" onclick="llamar(\'correoPrueba\',function(){toast(\'Correo de prueba enviado\')})">Enviar correo de prueba</button></div></div>'+
-    '<div class="acciones" style="margin-bottom:10px"><button class="btn sec chico" onclick="cerrarSesion()">Cerrar sesión</button></div>'+'<div class="s">Los avisos se envían a los dos correos de la pestaña Config del Sheet. Los datos viven en el Google Sheet "DJ Hogar".</div>'+
-    '<div class="acciones"><button class="btn sec" onclick="cerrar()">Cerrar</button></div>');
+    htmlHorarios()+
+    '<div class="card"><div class="t">👤 '+esc(D.usuario.nombre)+'</div><div class="s">'+esc(D.usuario.email)+'</div><div class="acciones"><button class="btn sec chico" onclick="cerrarSesion()">Cerrar sesión</button></div></div>'+'<div class="s" style="text-align:center">Los datos viven en el Google Sheet "DJ Hogar".</div>';
+}
+/** Horas de los recordatorios del checklist, por persona. Al tocar una se edita. */
+function htmlHorarios(){
+  var N=D.nutri; if(!N)return '';
+  return '<div class="card"><div class="t">⏰ Horas de los recordatorios</div><div class="s">Toquen uno para cambiarle la hora. Sin hora, queda en el checklist pero no avisa.</div>'+
+    N.personas.map(function(p){
+      return '<label>👤 '+esc(p)+'</label>'+(N.tomas.filter(function(t){return t.persona===p&&t.activa}).map(function(t){
+        return '<div class="hfila" onclick="formToma(\''+t.id+'\')"><span>'+esc(t.nombre)+'<br><span class="s">'+esc(t.momento)+'</span></span><span class="pill'+(t.hora?'':' gris')+'" style="align-self:center;white-space:nowrap">'+(t.hora?hora12(t.hora):'Sin aviso')+'</span></div>'}).join('')||'<div class="s">Nada en el checklist.</div>');
+    }).join('')+'</div>';
 }
 
 /* ---------- inicio y refresco ---------- */
@@ -859,7 +875,7 @@ function guardarGastosFondo(){llamar('saveFondoGastos',leerGastos(),function(){c
 </script>
 
 <style>
-  nav button{font-size:11px;min-width:0}
+  nav button{font-size:10.5px;min-width:0;padding-left:0;padding-right:0}
   .hoja textarea{font-family:inherit}
   .seg.nseg{margin-bottom:12px;background:#fff} .seg.nseg button{font-size:14px;padding:11px 4px}
   .ndias{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:12px}
@@ -958,7 +974,6 @@ function regToma(id,f){
 function htmlHoy(N){
   var T=N.tomas.filter(function(t){return t.persona===NP&&t.activa}), h='';
   function cuenta(f){return T.filter(function(t){return regToma(t.id,f)}).length}
-  if(typeof pushBanner==='function') h+=pushBanner();
   if(T.length){
     h+='<div class="ndias">';
     for(var i=N.diasLog-1;i>=0;i--){
@@ -1107,7 +1122,7 @@ function htmlPlan(N){
     return desplegable(s.id,s.emoji,s.titulo,cuerpoPlan(s));
   }).join('');
 }
-if(D) pintarNutri();
+if(D){pintarNutri();pintarAjustes()}
 </script>
 
 <script>
@@ -1122,7 +1137,7 @@ if(location.hash.length>1&&location.hash.indexOf('=')<0){abrirTab(location.hash.
 if(PUSH_OK){
   navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.tab)abrirTab(e.data.tab)});
   navigator.serviceWorker.register('sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(r){PUSH.reg=r;return r.pushManager.getSubscription()})
-    .then(function(s){PUSH.sub=s;PUSH.listo=true;pushSync();if(D)pintarNutri()}).catch(function(){PUSH.listo=true});
+    .then(function(s){PUSH.sub=s;PUSH.listo=true;pushSync();if(D)pintarAjustes()}).catch(function(){PUSH.listo=true});
 }
 // El teléfono puede cambiar su dirección de envío, o entrar otra persona: si no es la que ya se guardó, se registra de nuevo.
 function pushSync(){
@@ -1140,12 +1155,12 @@ function pushActivar(){
     return PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(D.push.clave)});
   }).then(function(s){
     return apiLlamar('registrarPush',[pushDatos(s)]).then(function(){PUSH.sub=s;localStorage.setItem('djPush',localStorage.getItem('djToken')+s.endpoint);return apiLlamar('pruebaPush',[])});
-  }).then(function(){cargando(false);cerrar();pintarNutri();toast('🔔 Activadas. Les llega una de prueba')})
-    .catch(function(e){cargando(false);pintarNutri();toast('⚠️ '+(e&&e.message?e.message:e))});
+  }).then(function(){cargando(false);cerrar();pintarAjustes();toast('🔔 Activadas. Les llega una de prueba')})
+    .catch(function(e){cargando(false);pintarAjustes();toast('⚠️ '+(e&&e.message?e.message:e))});
 }
 function pushDesactivar(){
   var s=PUSH.sub;if(!s)return;
-  apiLlamar('quitarPush',[s.endpoint]).then(function(){return s.unsubscribe()}).then(function(){PUSH.sub=null;localStorage.removeItem('djPush');cerrar();pintarNutri();toast('Notificaciones apagadas en este teléfono')}).catch(function(e){toast('⚠️ '+e.message)});
+  apiLlamar('quitarPush',[s.endpoint]).then(function(){return s.unsubscribe()}).then(function(){PUSH.sub=null;localStorage.removeItem('djPush');cerrar();pintarAjustes();toast('Notificaciones apagadas en este teléfono')}).catch(function(e){toast('⚠️ '+e.message)});
 }
 function pushTarjeta(){
   var h='<div class="card"><div class="t">🔔 Notificaciones en este teléfono</div>';
@@ -1155,7 +1170,6 @@ function pushTarjeta(){
   else h+='<div class="s">Checklist, pagos, CDPs, casa y fondo. Cada uno las activa en su teléfono.</div><div class="acciones"><button class="btn chico" onclick="pushActivar()">Activar notificaciones</button></div>';
   return h+'</div>';
 }
-function pushBanner(){return (!PUSH_OK&&ES_IOS)||(PUSH_OK&&PUSH.listo&&!pushActiva()&&Notification.permission!=='denied')?pushTarjeta():''}
 </script>
 </body>
 </html>
