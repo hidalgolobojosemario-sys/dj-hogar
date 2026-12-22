@@ -893,6 +893,29 @@ function guardarGastosFondo(){llamar('saveFondoGastos',leerGastos(),function(){c
   .nchips{display:flex;flex-wrap:wrap;gap:6px} .nchips span{background:var(--verde-claro);border-radius:99px;padding:5px 10px;font-size:13px}
   .nchips span.mod{background:#fff2d9;color:#7a4e00}
   .card.nclave{border:2px solid var(--verde)}
+  /* cada persona tiene su color */
+  #nutri-cuerpo{--p1:#2fa3bd;--p2:#16596a;--ps:#e3f3f7} #nutri-cuerpo.p1{--p1:#e07a8f;--p2:#8c3a62;--ps:#fbebf0}
+  #nutri-cuerpo .resumen .card,.nport{background:linear-gradient(135deg,var(--p1),var(--p2))}
+  #nutri-cuerpo .nseg button.on,#nutri-cuerpo .check:not(:empty){background:var(--p2)} #nutri-cuerpo .check{border-color:var(--p2)}
+  #nutri-cuerpo .nmom,#nutri-cuerpo .ncuerpo h4,#nutri-cuerpo h2{color:var(--p2)}
+  .nport{color:#fff;border-radius:18px;padding:18px 16px;margin-bottom:12px;display:flex;gap:14px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+  .nport .e{font-size:46px;line-height:1} .nport .tt{font-size:20px;font-weight:700;margin-bottom:6px;line-height:1.2}
+  .nport .pp{display:inline-block;background:rgba(255,255,255,.2);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600;margin:0 4px 4px 0}
+  .ngrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .ntar{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:14px 12px} .ntar .e{width:46px;height:46px;border-radius:14px;background:var(--ps);display:flex;align-items:center;justify-content:center;font-size:25px;margin-bottom:9px}
+  .ntar .t{font-size:15px;line-height:1.25} .ntar .s{line-height:1.4;margin-top:4px} .ngrid .ntar:last-child:nth-child(odd){grid-column:1/-1}
+  .ndiaL{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:16px 14px 4px;margin-bottom:16px}
+  .npaso{display:grid;grid-template-columns:40px 1fr;gap:12px;padding-bottom:16px;position:relative}
+  .npaso .e{width:40px;height:40px;border-radius:50%;background:var(--ps);display:flex;align-items:center;justify-content:center;font-size:20px;z-index:1}
+  .npaso:not(:last-child)::before{content:'';position:absolute;left:19px;top:38px;bottom:0;width:2px;background:var(--ps)}
+  .npaso .h{font-size:12px;font-weight:700;color:var(--p2)} .npaso .t{font-size:15px;line-height:1.3} .npaso .s{line-height:1.4}
+  .npor{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:4px 14px;margin-bottom:16px}
+  .npor .f{padding:12px 0;border-top:1px solid var(--borde)} .npor .f:first-child{border-top:0} .npor .t{margin-bottom:7px}
+  .npor .c{display:inline-block;background:var(--ps);border-radius:12px;padding:6px 10px;margin:0 6px 6px 0;font-size:13px;font-weight:600} .npor .c b{font-size:18px;letter-spacing:1px;margin-right:5px;font-weight:400;vertical-align:-1px}
+  .npor .o{font-size:13px;color:var(--gris);margin:0 8px 0 2px}
+  .nop{display:flex;gap:11px;align-items:flex-start;background:var(--ps);border-radius:12px;padding:10px 12px;margin-bottom:7px;font-size:14px;line-height:1.4} .nop .e{font-size:22px;line-height:1.1;flex:none}
+  .ntip{display:flex;gap:12px;align-items:center;background:var(--ps);border-radius:16px;padding:13px 14px;margin-bottom:12px;font-size:14px;line-height:1.4} .ntip .e{font-size:28px;line-height:1} .ntip .h{font-size:12px;font-weight:700;color:var(--p2)}
+  .idea{display:flex;gap:10px} .idea .e{font-size:22px;line-height:1.1;flex:none}
 </style>
 
 <script>
@@ -907,6 +930,9 @@ function hora12(h){if(!h)return '';var p=h.split(':'),n=Number(p[0]);return (n%1
 function lunesDe(s){return masDias(s,-((aFecha(s).getDay()+6)%7))}
 function fechaCorta(s){return fecha(s).replace(/ \d{4}$/,'')}
 function nfmt(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}
+// Dibujo de un plato: gana la palabra que aparece de primera.
+var DIBUJOS=[['🍗',/pollo|carnes\b|muslo/i],['🐟',/pescado|corvina|tilapia|at[uú]n|ceviche|filet/i],['🥩',/\bres\b|bistec|fajitas|carne molida|cerdo/i],['🍳',/huevo|omelet|torta/i],['🥣',/sopa|crema|caldo|yogurt|avena|pud[ií]n/i],['🍚',/arroz|casado/i],['🍝',/espagueti/i],['🥔',/papa\b|camote|yuca/i],['🌮',/tortilla|wrap/i],['🫘',/frijol|pinto|lentejas|garbanzos/i],['🥪',/s[aá]ndwich/i],['🥬',/picadillo|vegetales|zuquini|zapallo|kale/i],['🥑',/aguacate|grasas/i],['🍌',/pl[aá]tano|banano/i],['🍪',/galleta/i],['🥞',/panqueque/i],['🥤',/batido|scoop|prote[ií]na en polvo/i],['🍮',/gelatina/i],['🍎',/fruta|manzana/i],['🧀',/queso|jam[oó]n/i],['🥗',/ensalada|crudos/i],['🌾',/harinas/i],['🥛',/leche/i],['🌿',/condimentos/i]];
+function dibujo(t){var e='🍽️',m=1e9;DIBUJOS.forEach(function(x){var i=String(t).search(x[1]);if(i>=0&&i<m){m=i;e=x[0]}});return e}
 function nver(v){NV=v;pintarNutri();window.scrollTo(0,0)}
 function npersona(p){NP=p;pintarNutri()}
 
@@ -916,6 +942,7 @@ function pintarNutri(){
   if(!NDIA||NDIA>D.hoy||NDIA<masDias(D.hoy,1-N.diasLog)||(NDIA===pintarNutri.hoy&&NDIA!==D.hoy)) NDIA=D.hoy;
   pintarNutri.hoy=D.hoy;
   $('nutri-seg').innerHTML=[['hoy','✅ Hoy'],['menu','📅 Menú'],['plan','📋 Planes']].map(function(x){return '<button type="button" class="'+(NV===x[0]?'on':'')+'" onclick="nver(\''+x[0]+'\')">'+x[1]+'</button>'}).join('');
+  $('nutri-cuerpo').className=NV!=='menu'&&N.personas.indexOf(NP)===1?'p1':'';
   $('nutri-cuerpo').innerHTML=NV==='menu'?htmlMenu(N):selPersona(N)+(NV==='plan'?htmlPlan(N):htmlHoy(N));
 }
 function selPersona(N){
@@ -952,10 +979,12 @@ function htmlHoy(N){
     }).join('')+'</div>';
   } else h+='<div class="card vacio">El checklist de '+esc(NP)+' está vacío.</div>';
 
+  var tips=[];N.plan.forEach(function(s){if(s.persona===NP&&s.tipo==='consejos')tips=tips.concat(s.texto.split('\n').filter(String))});
+  if(tips.length){var tp=tips[Math.round(aFecha(D.hoy).getTime()/864e5)%tips.length].split('|');h+='<div class="ntip"><div class="e">'+esc(tp[0])+'</div><div><div class="h">Para recordar hoy</div>'+nfmt(tp[1]||'')+'</div></div>'}
   var off=N.tomas.filter(function(t){return t.persona===NP&&!t.activa});
   h+='<div class="acciones" style="margin:0 0 14px"><button class="btn sec chico" onclick="formToma()">＋ Agregar al checklist</button></div>';
   if(off.length) h+=desplegable('off-'+NP,'➕','También en el plan ('+off.length+')',
-    '<p class="s">No están en el checklist. Toquen una para activarla.</p>'+off.map(function(t){return '<button type="button" class="idea" onclick="activarToma(\''+t.id+'\')"><b>'+esc(t.nombre)+'</b> · '+esc(t.momento)+(t.detalle?'<div class="s">'+nfmt(t.detalle)+'</div>':'')+'</button>'}).join(''));
+    '<p class="s">No están en el checklist. Toquen una para activarla.</p>'+off.map(function(t){return '<button type="button" class="idea" onclick="activarToma(\''+t.id+'\')"><span><b>'+esc(t.nombre)+'</b> · '+esc(t.momento)+(t.detalle?'<div class="s">'+nfmt(t.detalle)+'</div>':'')+'</span></button>'}).join(''));
 
   var M=N.menu.filter(function(m){return m.fecha===NDIA&&(m.persona===NP||m.persona==='Ambos')});
   h+='<h2 style="margin-top:18px">🍽️ Menú '+(NDIA===D.hoy?'de hoy':'del '+fechaCorta(NDIA))+'</h2><div class="card">'+(M.length?N.tiempos.map(function(t){
@@ -992,7 +1021,7 @@ function guardarToma(id,activa){
 
 /* ---------- 📅 Menú de la semana ---------- */
 function platoHtml(m,editable){
-  return '<div class="mplato"'+(editable?' onclick="formMenu(\''+m.id+'\')"':'')+'>'+(m.persona!=='Ambos'?'<span class="pill gris">👤 '+esc(m.persona)+'</span> ':'')+esc(m.plato)+(m.nota?'<div class="s">'+nfmt(m.nota).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
+  return '<div class="mplato"'+(editable?' onclick="formMenu(\''+m.id+'\')"':'')+'>'+(m.persona!=='Ambos'?'<span class="pill gris">👤 '+esc(m.persona)+'</span> ':'')+dibujo(m.plato)+' '+esc(m.plato)+(m.nota?'<div class="s">'+nfmt(m.nota).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
 }
 function htmlMenu(N){
   var lun=masDias(lunesDe(D.hoy),NSEM*7), dom=masDias(lun,6);
@@ -1031,7 +1060,7 @@ function pintarIdeas(){
   var p=menuPersona(), t=formMenu.m.tiempo;
   var L=D.nutri.ideas.filter(function(x){return x.tiempos.indexOf(t)>=0&&(x.persona===p||(p!=='Ambos'&&x.persona==='Ambos'))})
     .sort(function(a,b){return (a.persona==='Ambos'?1:0)-(b.persona==='Ambos'?1:0)});
-  $('mn-i').innerHTML=L.length?L.map(function(x){return '<button type="button" class="idea" onclick="usarIdea(this,\''+x.id+'\')">'+(p!=='Ambos'&&x.persona==='Ambos'?'<span class="pill">Los dos</span> ':'')+esc(x.texto)+(x.nota?'<div class="s">'+nfmt(x.nota).replace(/\n/g,'<br>')+'</div>':'')+'</button>'}).join(''):'<div class="s">No hay ideas guardadas para este tiempo.</div>';
+  $('mn-i').innerHTML=L.length?L.map(function(x){return '<button type="button" class="idea" onclick="usarIdea(this,\''+x.id+'\')"><span class="e">'+dibujo(x.texto)+'</span><span>'+(p!=='Ambos'&&x.persona==='Ambos'?'<span class="pill">Los dos</span> ':'')+esc(x.texto)+(x.nota?'<div class="s">'+nfmt(x.nota).replace(/\n/g,'<br>')+'</div>':'')+'</span></button>'}).join(''):'<div class="s">No hay ideas guardadas para este tiempo.</div>';
 }
 function usarIdea(b,id){
   var x=D.nutri.ideas.filter(function(i){return i.id===id})[0];
@@ -1046,16 +1075,23 @@ function guardarMenu(){
 function desplegable(id,emoji,titulo,cuerpo){
   return '<details class="nsec"'+(NOPEN[id]?' open':'')+' ontoggle="NOPEN[\''+esc(id)+'\']=this.open"><summary><span>'+esc(emoji)+'</span><span>'+esc(titulo)+'</span></summary><div class="ncuerpo">'+cuerpo+'</div></details>';
 }
+// Siempre abiertas: portada, tarjetas (dibujo|título|detalle), dia (hora|dibujo|título|detalle), porciones (comida|dibujos texto|…). consejos: uno por día en Hoy. opciones: platos con dibujo.
 // Tipos: clave (siempre abierta), aviso (amarilla), lista, alimentos (etiquetas; * = con moderación), tabla (columnas con |). "## " es subtítulo.
 function cuerpoPlan(s){
   var h='', enLista=false, L=s.texto.split('\n').map(function(x){return x.trim()}).filter(String);
   if(s.tipo==='tabla') return '<table>'+L.map(function(l){return '<tr>'+l.split('|').map(function(c){return '<td>'+nfmt(c.trim())+'</td>'}).join('')+'</tr>'}).join('')+'</table>';
+  var P=L.map(function(l){return l.split('|').map(function(c){return c.trim()})});
+  if(s.tipo==='portada') return '<div class="nport"><div class="e">'+esc(s.emoji)+'</div><div><div class="tt">'+esc(s.titulo)+'</div>'+L.map(function(l){return '<span class="pp">'+esc(l.replace(/\{dias:([\d-]+)\}/,function(_,f){var n=Math.round((aFecha(f)-aFecha(D.hoy))/864e5);return n>1?'en '+n+' días':n===1?'mañana':n===0?'hoy':'ya pasó'}))+'</span>'}).join('')+'</div></div>';
+  if(s.tipo==='tarjetas') return '<div class="ngrid">'+P.map(function(c){return '<div class="ntar"><div class="e">'+esc(c[0])+'</div><div class="t">'+nfmt(c[1]||'')+'</div><div class="s">'+nfmt(c[2]||'')+'</div></div>'}).join('')+'</div>';
+  if(s.tipo==='dia') return '<div class="ndiaL">'+P.map(function(c){return '<div class="npaso"><div class="e">'+esc(c[1]||'')+'</div><div><div class="h">'+esc(c[0])+'</div><div class="t">'+nfmt(c[2]||'')+'</div>'+(c[3]?'<div class="s">'+nfmt(c[3])+'</div>':'')+'</div></div>'}).join('')+'</div>';
+  if(s.tipo==='porciones') return '<div class="npor">'+P.map(function(c){return '<div class="f"><div class="t">'+nfmt(c[0])+'</div>'+c.slice(1).map(function(x){if(x==='o')return '<span class="o">o</span>';var i=x.indexOf(' ');return '<span class="c"><b>'+esc(x.slice(0,i))+'</b>'+esc(x.slice(i+1))+'</span>'}).join('')+'</div>'}).join('')+'</div>';
+  if(s.tipo==='opciones') return L.map(function(l){return l.indexOf('## ')===0?'<h4>'+nfmt(l.slice(3))+'</h4>':l.indexOf('> ')===0?'<p>'+nfmt(l.slice(2))+'</p>':'<div class="nop"><span class="e">'+dibujo(l)+'</span><span>'+nfmt(l)+'</span></div>'}).join('');
   L.forEach(function(l){
     var sub=l.indexOf('## ')===0, al=s.tipo==='alimentos'&&l.indexOf(':')>0, p=l.indexOf('> ')===0;
     if(enLista&&(sub||al||p)){h+='</ul>';enLista=false}
     if(sub) h+='<h4>'+nfmt(l.slice(3))+'</h4>';
     else if(p) h+='<p>'+nfmt(l.slice(2))+'</p>';
-    else if(al){var i=l.indexOf(':');h+='<h4>'+nfmt(l.slice(0,i))+'</h4><div class="nchips">'+l.slice(i+1).split(',').map(function(c){c=c.trim();var m=/\*$/.test(c);return '<span'+(m?' class="mod"':'')+'>'+esc(m?c.slice(0,-1):c)+'</span>'}).join('')+'</div>';}
+    else if(al){var i=l.indexOf(':');h+='<h4>'+(dibujo(l.slice(0,i))==='🍽️'?'':dibujo(l.slice(0,i))+' ')+nfmt(l.slice(0,i))+'</h4><div class="nchips">'+l.slice(i+1).split(',').map(function(c){c=c.trim();var m=/\*$/.test(c);return '<span'+(m?' class="mod"':'')+'>'+esc(m?c.slice(0,-1):c)+'</span>'}).join('')+'</div>';}
     else {if(!enLista){h+='<ul>';enLista=true} h+='<li>'+nfmt(l)+'</li>';}
   });
   return h+(enLista?'</ul>':'');
@@ -1064,6 +1100,9 @@ function htmlPlan(N){
   var L=N.plan.filter(function(s){return s.persona===NP});
   if(!L.length) return '<div class="card vacio">Todavía no hay un plan guardado para '+esc(NP)+'.</div>';
   return L.map(function(s){
+    if(s.tipo==='consejos') return '';
+    if(s.tipo==='portada') return cuerpoPlan(s);
+    if(['tarjetas','dia','porciones'].indexOf(s.tipo)>=0) return '<h2>'+esc(s.emoji)+' '+esc(s.titulo)+'</h2>'+cuerpoPlan(s);
     if(s.tipo==='clave'||s.tipo==='aviso') return '<div class="card '+(s.tipo==='aviso'?'consejo':'nclave')+'"><div class="t" style="margin-bottom:8px">'+esc(s.emoji)+' '+esc(s.titulo)+'</div><div class="ncuerpo" style="padding:0">'+cuerpoPlan(s)+'</div></div>';
     return desplegable(s.id,s.emoji,s.titulo,cuerpoPlan(s));
   }).join('');
