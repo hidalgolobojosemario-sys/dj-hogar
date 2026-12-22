@@ -209,6 +209,12 @@ var __vuelta = (function(){
     <div id="fondo-movs"></div>
   </section>
 
+  <!-- 🥗 NUTRICIÓN -->
+  <section class="tab" id="tab-nutri">
+    <div class="seg nseg" id="nutri-seg"></div>
+    <div id="nutri-cuerpo"></div>
+  </section>
+
   <!-- 🛒 SÚPER -->
   <section class="tab" id="tab-super">
     <h2>🛒 Lista del súper</h2>
@@ -234,6 +240,7 @@ var __vuelta = (function(){
   <button data-tab="casa" onclick="ir('casa')"><span class="i">🧰</span>Casa</button>
   <button data-tab="cdps" onclick="ir('cdps')"><span class="i">🏦</span>CDPs</button>
   <button data-tab="fondo" onclick="ir('fondo')"><span class="i">🛟</span>Fondo</button>
+  <button data-tab="nutri" onclick="ir('nutri')"><span class="i">🥗</span>Nutrición</button>
   <button data-tab="super" onclick="ir('super')"><span class="i">🛒</span>Súper</button>
 </nav>
 
@@ -274,7 +281,7 @@ function ir(t){
   TAB=t;
   document.querySelectorAll('.tab').forEach(function(s){s.classList.toggle('on',s.id==='tab-'+t)});
   document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t)});
-  $('fab').style.display=t==='super'?'none':'block';
+  $('fab').style.display=t==='super'||t==='nutri'?'none':'block';
   window.scrollTo(0,0);
 }
 function fab(){ if(TAB==='pagos')formServicio(); else if(TAB==='cdps')formCdp(); else if(TAB==='casa')elegirNuevoCasa(); else if(TAB==='fondo')formFondo('Aporte'); }
@@ -284,7 +291,7 @@ function cerrar(){$('velo').classList.remove('on')}
 /* ---------- pintar ---------- */
 function pintar(){
   $('hola').textContent='Hola, '+D.usuario.nombre+' 👋';
-  pintarPagos(); pintarCasa(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo();
+  pintarPagos(); pintarCasa(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function')pintarNutri();
 }
 
 function estadoPago(s){
@@ -448,7 +455,7 @@ function confirmar(msg,fn){
 
 function abrirAjustes(){
   var a=D?D.avisos:{};
-  abrir('<h3>⚙️ Ajustes</h3>'+
+  abrir('<h3>⚙️ Ajustes</h3>'+(D?pushTarjeta():'')+
     '<div class="card"><div class="t">✉️ Avisos por correo</div>'+
     '<div class="s">'+(a.activadosPor?'Activos (revisión diaria a las 7 a. m.). Activados por '+esc(a.activadosPor)+'.':'Todavía no están activos. Basta con que uno de los dos los active.')+
     (a.ultimaRevision?'<br>Última revisión: '+esc(a.ultimaRevision):'')+'</div>'+
@@ -851,5 +858,265 @@ function totalGastos(){var t=leerGastos().reduce(function(a,g){return a+g.monto}
 function guardarGastosFondo(){llamar('saveFondoGastos',leerGastos(),function(){cerrar();toast('✅ Base del fondo actualizada')})}
 </script>
 
+<style>
+  nav button{font-size:11px;min-width:0}
+  .hoja textarea{font-family:inherit}
+  .seg.nseg{margin-bottom:12px;background:#fff} .seg.nseg button{font-size:14px;padding:11px 4px}
+  .ndias{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:12px}
+  .ndia{border:1px solid var(--borde);background:#fff;border-radius:12px;padding:7px 0 6px;text-align:center;color:var(--gris);font-size:11px;font-weight:600}
+  .ndia b{display:block;font-size:16px;color:var(--texto);margin:1px 0 2px}
+  .ndia.on{border:2px solid var(--verde);padding:6px 0 5px}
+  .ndia.full{background:#e2f4e8;border-color:#a9dcbb;color:#1e7a45} .ndia.full.on{border-color:#1e7a45}
+  .nmom{font-size:12px;font-weight:700;color:var(--verde);margin:12px 0 0} .nmom:first-child{margin-top:0}
+  .item .nedit{border:0;background:transparent;color:var(--gris);font-size:16px;padding:8px}
+  .item.hecho .s{opacity:.75}
+  .navsem{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .navsem button{border:1px solid var(--borde);background:#fff;border-radius:10px;width:44px;height:44px;font-size:20px;color:var(--verde)}
+  .navsem button:disabled{opacity:.35} .navsem .c{text-align:center}
+  .mdia .t{color:var(--verde-osc)} .mdia.hoy{border:2px solid var(--verde)}
+  .mt{display:grid;grid-template-columns:86px 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--borde);align-items:start}
+  .mt .k{font-size:13px;color:var(--gris);font-weight:600;padding-top:2px}
+  .mplato{padding:2px 0 6px;font-size:15px;line-height:1.35} .mplato .s{line-height:1.35}
+  .madd{border:1px dashed var(--acento);background:transparent;color:var(--verde);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600}
+  .idea{display:block;width:100%;text-align:left;border:1px solid var(--borde);background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:6px;font-size:14px;color:var(--texto);line-height:1.35}
+  .idea.on{border:2px solid var(--verde);background:var(--verde-claro)}
+  .nsec{background:#fff;border:1px solid var(--borde);border-radius:14px;margin-bottom:8px;overflow:hidden}
+  .nsec summary{list-style:none;padding:14px;font-weight:600;display:flex;gap:10px;align-items:center;cursor:pointer}
+  .nsec summary::-webkit-details-marker{display:none}
+  .nsec summary::after{content:'›';margin-left:auto;font-size:22px;color:var(--gris);line-height:1;transition:transform .15s}
+  .nsec[open] summary::after{transform:rotate(90deg)}
+  .ncuerpo{padding:0 14px 14px;font-size:15px;line-height:1.45}
+  .ncuerpo ul{margin:0;padding-left:20px} .ncuerpo li{margin-bottom:7px} .ncuerpo p{margin:0 0 8px}
+  .ncuerpo h4{margin:12px 0 6px;font-size:14px;color:var(--verde-osc)} .ncuerpo h4:first-child{margin-top:0}
+  .ncuerpo table{width:100%;border-collapse:collapse;font-size:14px} .ncuerpo td{padding:8px 4px;border-top:1px solid var(--borde);vertical-align:top}
+  .ncuerpo tr:first-child td{border-top:0} .ncuerpo td:first-child{font-weight:600;padding-right:10px}
+  .nchips{display:flex;flex-wrap:wrap;gap:6px} .nchips span{background:var(--verde-claro);border-radius:99px;padding:5px 10px;font-size:13px}
+  .nchips span.mod{background:#fff2d9;color:#7a4e00}
+  .card.nclave{border:2px solid var(--verde)}
+</style>
+
+<script>
+/* ---------- 🥗 Nutrición (todo el contenido llega del Sheet después de iniciar sesión) ---------- */
+var NV='hoy', NP=null, NDIA=null, NSEM=0, NOPEN={}, NPEND={};
+var DIAS_C=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'], DIAS_L=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+var TIEMPO_EMOJI={'Almuerzo':'🍽️','Merienda':'🍎','Cena':'🌙'};
+function aFecha(s){var p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
+function aYmd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function masDias(s,n){var d=aFecha(s);d.setDate(d.getDate()+n);return aYmd(d)}
+function hora12(h){if(!h)return '';var p=h.split(':'),n=Number(p[0]);return (n%12||12)+':'+p[1]+(n<12?' a. m.':' p. m.')}
+function lunesDe(s){return masDias(s,-((aFecha(s).getDay()+6)%7))}
+function fechaCorta(s){return fecha(s).replace(/ \d{4}$/,'')}
+function nfmt(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}
+function nver(v){NV=v;pintarNutri();window.scrollTo(0,0)}
+function npersona(p){NP=p;pintarNutri()}
+
+function pintarNutri(){
+  var N=D&&D.nutri; if(!N||!$('nutri-cuerpo'))return;
+  if(!NP) NP=N.personas.indexOf(D.usuario.nombre)>=0?D.usuario.nombre:N.personas[0];
+  if(!NDIA||NDIA>D.hoy||NDIA<masDias(D.hoy,1-N.diasLog)||(NDIA===pintarNutri.hoy&&NDIA!==D.hoy)) NDIA=D.hoy;
+  pintarNutri.hoy=D.hoy;
+  $('nutri-seg').innerHTML=[['hoy','✅ Hoy'],['menu','📅 Menú'],['plan','📋 Planes']].map(function(x){return '<button type="button" class="'+(NV===x[0]?'on':'')+'" onclick="nver(\''+x[0]+'\')">'+x[1]+'</button>'}).join('');
+  $('nutri-cuerpo').innerHTML=NV==='menu'?htmlMenu(N):selPersona(N)+(NV==='plan'?htmlPlan(N):htmlHoy(N));
+}
+function selPersona(N){
+  return '<div class="seg nseg">'+N.personas.map(function(p){return '<button type="button" class="'+(p===NP?'on':'')+'" onclick="npersona(\''+p+'\')">👤 '+p+'</button>'}).join('')+'</div>';
+}
+
+/* ---------- ✅ Hoy ---------- */
+function regToma(id,f){
+  var k=id+'|'+f, r=D.nutri.log.filter(function(x){return x.id===id&&x.fecha===f})[0];
+  if(k in NPEND) return NPEND[k]?(r||{hora:''}):null;
+  return r||null;
+}
+function htmlHoy(N){
+  var T=N.tomas.filter(function(t){return t.persona===NP&&t.activa}), h='';
+  function cuenta(f){return T.filter(function(t){return regToma(t.id,f)}).length}
+  if(typeof pushBanner==='function') h+=pushBanner();
+  if(T.length){
+    h+='<div class="ndias">';
+    for(var i=N.diasLog-1;i>=0;i--){
+      var f=masDias(D.hoy,-i), n=cuenta(f), d=aFecha(f);
+      h+='<button type="button" class="ndia'+(f===NDIA?' on':'')+(n===T.length?' full':'')+'" onclick="NDIA=\''+f+'\';pintarNutri()">'+(i===0?'Hoy':DIAS_C[d.getDay()])+'<b>'+d.getDate()+'</b>'+(n===T.length?'✓':n+'/'+T.length)+'</button>';
+    }
+    h+='</div>';
+    var hechas=cuenta(NDIA);
+    h+='<div class="resumen"><div class="card full"><div class="row"><div class="grow"><div class="k">'+(NDIA===D.hoy?'Hoy':DIAS_L[aFecha(NDIA).getDay()]+' '+fechaCorta(NDIA))+' · '+esc(NP)+'</div><div class="v">'+(hechas===T.length?'¡Día completo! 🎉':hechas+' de '+T.length+' listas')+'</div></div></div>'+
+      '<div class="barra"><i style="width:'+Math.round(hechas*100/T.length)+'%"></i></div></div></div>';
+    var mom='';
+    h+='<div class="card">'+T.map(function(t){
+      var r=regToma(t.id,NDIA), cab=t.momento!==mom?'<div class="nmom">'+esc(t.momento)+'</div>':''; mom=t.momento;
+      return cab+'<div class="item'+(r?' hecho':'')+'"><div class="check" onclick="tocarToma(\''+t.id+'\')">'+(r?'✓':'')+'</div>'+
+        '<div class="grow" onclick="tocarToma(\''+t.id+'\')"><div class="nom">'+esc(t.nombre)+(t.hora?' <span class="s">· '+hora12(t.hora)+'</span>':'')+'</div>'+
+        (t.detalle?'<div class="s">'+nfmt(t.detalle)+'</div>':'')+(r&&r.hora?'<div class="s">✓ marcado '+hora12(r.hora)+'</div>':'')+'</div>'+
+        '<button class="nedit" aria-label="Editar '+esc(t.nombre)+'" onclick="formToma(\''+t.id+'\')">✏️</button></div>';
+    }).join('')+'</div>';
+  } else h+='<div class="card vacio">El checklist de '+esc(NP)+' está vacío.</div>';
+
+  var off=N.tomas.filter(function(t){return t.persona===NP&&!t.activa});
+  h+='<div class="acciones" style="margin:0 0 14px"><button class="btn sec chico" onclick="formToma()">＋ Agregar al checklist</button></div>';
+  if(off.length) h+=desplegable('off-'+NP,'➕','También en el plan ('+off.length+')',
+    '<p class="s">No están en el checklist. Toquen una para activarla.</p>'+off.map(function(t){return '<button type="button" class="idea" onclick="activarToma(\''+t.id+'\')"><b>'+esc(t.nombre)+'</b> · '+esc(t.momento)+(t.detalle?'<div class="s">'+nfmt(t.detalle)+'</div>':'')+'</button>'}).join(''));
+
+  var M=N.menu.filter(function(m){return m.fecha===NDIA&&(m.persona===NP||m.persona==='Ambos')});
+  h+='<h2 style="margin-top:18px">🍽️ Menú '+(NDIA===D.hoy?'de hoy':'del '+fechaCorta(NDIA))+'</h2><div class="card">'+(M.length?N.tiempos.map(function(t){
+    var L=M.filter(function(m){return m.tiempo===t}); return L.length?'<div class="mt"><div class="k">'+TIEMPO_EMOJI[t]+' '+t+'</div><div>'+L.map(function(m){return platoHtml(m,false)}).join('')+'</div></div>':''}).join('')
+    :'<div class="s">No hay nada planeado.</div>')+'<div class="acciones"><button class="btn sec chico" onclick="NSEM=0;nver(\'menu\')">Ver la semana</button></div></div>';
+  return h;
+}
+function tocarToma(id){
+  var f=NDIA, k=id+'|'+f, nuevo=!regToma(id,f), tk={};
+  NPEND[k]=nuevo; (tocarToma.t=tocarToma.t||{})[k]=tk; pintarNutri();
+  function fin(log){ if(tocarToma.t[k]!==tk)return; delete NPEND[k]; if(log)D.nutri.log=log; pintarNutri(); }
+  google.script.run.withSuccessHandler(function(r){fin(r.log)})
+    .withFailureHandler(function(e){fin();toast('⚠️ No se guardó: '+(e&&e.message?e.message:e))}).marcarToma(id,f,nuevo);
+}
+function activarToma(id){
+  var t=D.nutri.tomas.filter(function(x){return x.id===id})[0];
+  llamar('saveToma',{id:t.id,persona:t.persona,momento:t.momento,nombre:t.nombre,detalle:t.detalle,hora:t.hora,activa:true},function(){toast('✅ Agregado al checklist')});
+}
+function segIdx(id){var n=0;[].forEach.call($(id).children,function(b,i){if(b.classList.contains('on'))n=i});return n}
+function formToma(id){
+  var N=D.nutri, t=id?N.tomas.filter(function(x){return x.id===id})[0]:{persona:NP,momento:'Mañana',nombre:'',detalle:'',hora:'',activa:true};
+  abrir('<h3>'+(id?'Editar':'✅ Agregar al checklist')+'</h3>'+
+    '<label>¿De quién es?</label><div class="seg" id="n-p">'+N.personas.map(function(p){return '<button type="button" class="'+(p===t.persona?'on':'')+'" onclick="setSeg(this)">👤 '+p+'</button>'}).join('')+'</div>'+
+    '<label>¿Qué es?</label><input id="n-n" value="'+esc(t.nombre)+'">'+
+    '<label>¿Cuándo?</label><select id="n-m">'+N.momentos.map(function(m){return '<option'+(m===t.momento?' selected':'')+'>'+m+'</option>'}).join('')+'</select>'+
+    '<label>Hora (opcional)</label><input id="n-h" type="time" value="'+esc(t.hora)+'">'+
+    '<label>Detalle (cantidad, cómo se toma…)</label><textarea id="n-d" rows="3">'+esc(t.detalle)+'</textarea>'+
+    '<div class="acciones"><button class="btn" onclick="guardarToma(\''+(id||'')+'\',true)">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id?'<button class="btn sec" onclick="guardarToma(\''+id+'\',false)">Quitar del checklist</button><button class="btn peligro" onclick="confirmar(\'¿Borrarlo del todo?\',function(){llamar(\'borrarToma\',\''+id+'\')})">Borrar</button>':'')+'</div>');
+}
+function guardarToma(id,activa){
+  llamar('saveToma',{id:id,persona:D.nutri.personas[segIdx('n-p')],momento:$('n-m').value,nombre:$('n-n').value,detalle:$('n-d').value,hora:$('n-h').value,activa:activa},function(){cerrar();toast('Guardado')});
+}
+
+/* ---------- 📅 Menú de la semana ---------- */
+function platoHtml(m,editable){
+  return '<div class="mplato"'+(editable?' onclick="formMenu(\''+m.id+'\')"':'')+'>'+(m.persona!=='Ambos'?'<span class="pill gris">👤 '+esc(m.persona)+'</span> ':'')+esc(m.plato)+(m.nota?'<div class="s">'+nfmt(m.nota).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
+}
+function htmlMenu(N){
+  var lun=masDias(lunesDe(D.hoy),NSEM*7), dom=masDias(lun,6);
+  var h='<div class="navsem"><button type="button" aria-label="Semana anterior" '+(NSEM<=-N.semanasAtras?'disabled':'')+' onclick="NSEM--;pintarNutri()">‹</button><div class="c"><div class="t">'+(NSEM===0?'Esta semana':NSEM===1?'Próxima semana':NSEM===-1?'Semana pasada':'Semana')+'</div><div class="s">'+fechaCorta(lun)+' al '+fechaCorta(dom)+'</div></div><button type="button" aria-label="Semana siguiente" onclick="NSEM++;pintarNutri()">›</button></div>';
+  h+=N.plan.filter(function(s){return s.persona==='Menu'}).map(function(s){return desplegable(s.id,s.emoji,s.titulo,cuerpoPlan(s))}).join('');
+  for(var i=0;i<7;i++){
+    var f=masDias(lun,i);
+    h+='<div class="card mdia'+(f===D.hoy?' hoy':'')+'"><div class="t" style="margin-bottom:8px">'+DIAS_L[aFecha(f).getDay()]+' '+aFecha(f).getDate()+(f===D.hoy?' <span class="pill">Hoy</span>':'')+'</div>'+
+      N.tiempos.map(function(t){
+        var L=N.menu.filter(function(m){return m.fecha===f&&m.tiempo===t});
+        return '<div class="mt"><div class="k">'+TIEMPO_EMOJI[t]+' '+t+'</div><div>'+L.map(function(m){return platoHtml(m,true)}).join('')+
+          '<button type="button" class="madd" onclick="formMenu(null,\''+f+'\',\''+t+'\')">＋'+(L.length?' Otro plato':' Agregar')+'</button></div></div>';
+      }).join('')+'</div>';
+  }
+  return h;
+}
+function formMenu(id,f,t){
+  var N=D.nutri, m=id?N.menu.filter(function(x){return x.id===id})[0]:null;
+  if(!m){
+    var ya=N.menu.filter(function(x){return x.fecha===f&&x.tiempo===t}), p='Ambos';
+    if(ya.length===1&&ya[0].persona!=='Ambos') p=ya[0].persona===N.personas[0]?N.personas[1]:N.personas[0];
+    m={fecha:f,tiempo:t,persona:p,plato:'',nota:''};
+  }
+  formMenu.m=m;
+  abrir('<h3>'+TIEMPO_EMOJI[m.tiempo]+' '+m.tiempo+' · '+DIAS_L[aFecha(m.fecha).getDay()]+' '+fechaCorta(m.fecha)+'</h3>'+
+    '<label>¿Para quién?</label><div class="seg" id="mn-p">'+['Ambos'].concat(N.personas).map(function(x){return '<button type="button" class="'+(x===m.persona?'on':'')+'" onclick="setSeg(this);pintarIdeas()">'+(x==='Ambos'?'Los dos':x)+'</button>'}).join('')+'</div>'+
+    '<label>¿Qué van a comer?</label><textarea id="mn-t" rows="2" placeholder="Escriban o escojan una idea de abajo">'+esc(m.plato)+'</textarea>'+
+    '<label>Nota (opcional)</label><textarea id="mn-n" rows="2">'+esc(m.nota)+'</textarea>'+
+    '<div class="acciones"><button class="btn" onclick="guardarMenu()">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id?'<button class="btn peligro" onclick="cerrar();llamar(\'borrarMenu\',\''+id+'\',function(){toast(\'Se quitó del menú\')})">Quitar</button>':'')+'</div>'+
+    '<label style="margin-top:16px">💡 Ideas</label><div id="mn-i"></div>');
+  pintarIdeas();
+}
+function menuPersona(){return ['Ambos'].concat(D.nutri.personas)[segIdx('mn-p')]}
+function pintarIdeas(){
+  var p=menuPersona(), t=formMenu.m.tiempo;
+  var L=D.nutri.ideas.filter(function(x){return x.tiempos.indexOf(t)>=0&&(x.persona===p||(p!=='Ambos'&&x.persona==='Ambos'))})
+    .sort(function(a,b){return (a.persona==='Ambos'?1:0)-(b.persona==='Ambos'?1:0)});
+  $('mn-i').innerHTML=L.length?L.map(function(x){return '<button type="button" class="idea" onclick="usarIdea(this,\''+x.id+'\')">'+(p!=='Ambos'&&x.persona==='Ambos'?'<span class="pill">Los dos</span> ':'')+esc(x.texto)+(x.nota?'<div class="s">'+nfmt(x.nota).replace(/\n/g,'<br>')+'</div>':'')+'</button>'}).join(''):'<div class="s">No hay ideas guardadas para este tiempo.</div>';
+}
+function usarIdea(b,id){
+  var x=D.nutri.ideas.filter(function(i){return i.id===id})[0];
+  $('mn-t').value=x.texto; $('mn-n').value=String(x.nota||'').replace(/\*\*/g,''); setSeg(b); $('hoja').scrollTop=0;
+}
+function guardarMenu(){
+  var m=formMenu.m;
+  llamar('saveMenu',{id:m.id||'',fecha:m.fecha,tiempo:m.tiempo,persona:menuPersona(),plato:$('mn-t').value,nota:$('mn-n').value},function(){cerrar();toast('🍽️ Guardado en el menú')});
+}
+
+/* ---------- 📋 Planes ---------- */
+function desplegable(id,emoji,titulo,cuerpo){
+  return '<details class="nsec"'+(NOPEN[id]?' open':'')+' ontoggle="NOPEN[\''+esc(id)+'\']=this.open"><summary><span>'+esc(emoji)+'</span><span>'+esc(titulo)+'</span></summary><div class="ncuerpo">'+cuerpo+'</div></details>';
+}
+// Tipos: clave (siempre abierta), aviso (amarilla), lista, alimentos (etiquetas; * = con moderación), tabla (columnas con |). "## " es subtítulo.
+function cuerpoPlan(s){
+  var h='', enLista=false, L=s.texto.split('\n').map(function(x){return x.trim()}).filter(String);
+  if(s.tipo==='tabla') return '<table>'+L.map(function(l){return '<tr>'+l.split('|').map(function(c){return '<td>'+nfmt(c.trim())+'</td>'}).join('')+'</tr>'}).join('')+'</table>';
+  L.forEach(function(l){
+    var sub=l.indexOf('## ')===0, al=s.tipo==='alimentos'&&l.indexOf(':')>0, p=l.indexOf('> ')===0;
+    if(enLista&&(sub||al||p)){h+='</ul>';enLista=false}
+    if(sub) h+='<h4>'+nfmt(l.slice(3))+'</h4>';
+    else if(p) h+='<p>'+nfmt(l.slice(2))+'</p>';
+    else if(al){var i=l.indexOf(':');h+='<h4>'+nfmt(l.slice(0,i))+'</h4><div class="nchips">'+l.slice(i+1).split(',').map(function(c){c=c.trim();var m=/\*$/.test(c);return '<span'+(m?' class="mod"':'')+'>'+esc(m?c.slice(0,-1):c)+'</span>'}).join('')+'</div>';}
+    else {if(!enLista){h+='<ul>';enLista=true} h+='<li>'+nfmt(l)+'</li>';}
+  });
+  return h+(enLista?'</ul>':'');
+}
+function htmlPlan(N){
+  var L=N.plan.filter(function(s){return s.persona===NP});
+  if(!L.length) return '<div class="card vacio">Todavía no hay un plan guardado para '+esc(NP)+'.</div>';
+  return L.map(function(s){
+    if(s.tipo==='clave'||s.tipo==='aviso') return '<div class="card '+(s.tipo==='aviso'?'consejo':'nclave')+'"><div class="t" style="margin-bottom:8px">'+esc(s.emoji)+' '+esc(s.titulo)+'</div><div class="ncuerpo" style="padding:0">'+cuerpoPlan(s)+'</div></div>';
+    return desplegable(s.id,s.emoji,s.titulo,cuerpoPlan(s));
+  }).join('');
+}
+if(D) pintarNutri();
+</script>
+
+<script>
+/* ---------- 🔔 Notificaciones (solo en la página de GitHub; el link viejo de Apps Script no las permite) ---------- */
+var PUSH={reg:null,sub:null,listo:false};
+var PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+var ES_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+function b64uBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(b,function(c){return c.charCodeAt(0)})}
+function pushDatos(s){var j=s.toJSON();return {endpoint:s.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,equipo:ES_IOS?'iPhone':/Android/.test(navigator.userAgent)?'Android':'Computadora'}}
+function abrirTab(t){if(['pagos','casa','cdps','fondo','nutri','super'].indexOf(t)<0)return;cerrar();if(t==='nutri'){NV='hoy';NP=null;NDIA=null}ir(t);if(D)pintar()}
+if(location.hash.length>1&&location.hash.indexOf('=')<0){abrirTab(location.hash.slice(1));history.replaceState(null,'',location.pathname)}
+if(PUSH_OK){
+  navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.tab)abrirTab(e.data.tab)});
+  navigator.serviceWorker.register('sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(r){PUSH.reg=r;return r.pushManager.getSubscription()})
+    .then(function(s){PUSH.sub=s;PUSH.listo=true;pushSync();if(D)pintarNutri()}).catch(function(){PUSH.listo=true});
+}
+// El teléfono puede cambiar su dirección de envío, o entrar otra persona: si no es la que ya se guardó, se registra de nuevo.
+function pushSync(){
+  var t=localStorage.getItem('djToken');
+  if(!PUSH.sub||!t||localStorage.getItem('djPush')===t+PUSH.sub.endpoint)return;
+  google.script.run.withSuccessHandler(function(){localStorage.setItem('djPush',t+PUSH.sub.endpoint)}).registrarPush(pushDatos(PUSH.sub));
+}
+function pushActiva(){return PUSH_OK&&PUSH.sub&&Notification.permission==='granted'}
+function pushActivar(){
+  if(!D||!PUSH.reg)return toast('Un momento, todavía está cargando');
+  // El permiso se pide de primero: el iPhone solo lo acepta directo desde el toque.
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted')throw new Error('No se dio el permiso de notificaciones');
+    cargando(true);
+    return PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(D.push.clave)});
+  }).then(function(s){
+    return apiLlamar('registrarPush',[pushDatos(s)]).then(function(){PUSH.sub=s;localStorage.setItem('djPush',localStorage.getItem('djToken')+s.endpoint);return apiLlamar('pruebaPush',[])});
+  }).then(function(){cargando(false);cerrar();pintarNutri();toast('🔔 Activadas. Les llega una de prueba')})
+    .catch(function(e){cargando(false);pintarNutri();toast('⚠️ '+(e&&e.message?e.message:e))});
+}
+function pushDesactivar(){
+  var s=PUSH.sub;if(!s)return;
+  apiLlamar('quitarPush',[s.endpoint]).then(function(){return s.unsubscribe()}).then(function(){PUSH.sub=null;localStorage.removeItem('djPush');cerrar();pintarNutri();toast('Notificaciones apagadas en este teléfono')}).catch(function(e){toast('⚠️ '+e.message)});
+}
+function pushTarjeta(){
+  var h='<div class="card"><div class="t">🔔 Notificaciones en este teléfono</div>';
+  if(!PUSH_OK) h+='<div class="s">'+(ES_IOS?'En iPhone funcionan solo desde el ícono de DJ Hogar en la pantalla de inicio, con iOS 16.4 o más nuevo. En Safari: Compartir → Agregar a inicio, y ábranla desde ahí.':'Este navegador no las permite.')+'</div>';
+  else if(pushActiva()) h+='<div class="s">Activas para '+esc(D.usuario.nombre)+': checklist, pagos, CDPs, casa y fondo.</div><div class="acciones"><button class="btn sec chico" onclick="llamar(\'pruebaPush\',function(){toast(\'🔔 Enviada\')})">Enviar una de prueba</button><button class="btn sec chico" onclick="pushDesactivar()">Desactivar</button></div>';
+  else if(Notification.permission==='denied') h+='<div class="s">Están bloqueadas. En el teléfono: Ajustes → Notificaciones → DJ Hogar → Permitir.</div>';
+  else h+='<div class="s">Checklist, pagos, CDPs, casa y fondo. Cada uno las activa en su teléfono.</div><div class="acciones"><button class="btn chico" onclick="pushActivar()">Activar notificaciones</button></div>';
+  return h+'</div>';
+}
+function pushBanner(){return (!PUSH_OK&&ES_IOS)||(PUSH_OK&&PUSH.listo&&!pushActiva()&&Notification.permission!=='denied')?pushTarjeta():''}
+</script>
 </body>
 </html>
