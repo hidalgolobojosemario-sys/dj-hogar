@@ -179,11 +179,15 @@ var __vuelta = (function(){
 
   <!-- 🧰 CASA -->
   <section class="tab" id="tab-casa">
+    <div class="seg nseg" id="casa-seg"></div>
+    <div id="limp-cuerpo"></div>
+    <div id="casa-mant">
     <div class="resumen" id="casa-resumen"></div>
     <h2>🧰 Mantenimiento de la casa</h2>
     <div id="mant-lista"></div>
     <h2 style="margin-top:20px">📄 Documentos y vencimientos</h2>
     <div id="docs-lista"></div>
+    </div>
   </section>
 
   <!-- 🏦 CDPs -->
@@ -290,14 +294,14 @@ function ir(t){
   $('fab').style.display=t==='super'||t==='nutri'||t==='ajustes'?'none':'block';
   window.scrollTo(0,0);
 }
-function fab(){ if(TAB==='pagos')formServicio(); else if(TAB==='cdps')formCdp(); else if(TAB==='casa')elegirNuevoCasa(); else if(TAB==='fondo')formFondo('Aporte'); }
+function fab(){ if(TAB==='pagos')formServicio(); else if(TAB==='cdps')formCdp(); else if(TAB==='casa'){if(CV==='limp'&&D.limpieza)formLimp();else elegirNuevoCasa()} else if(TAB==='fondo')formFondo('Aporte'); }
 function abrir(html){$('hoja').innerHTML=html;$('velo').classList.add('on')}
 function cerrar(){$('velo').classList.remove('on')}
 
 /* ---------- pintar ---------- */
 function pintar(){
   $('hola').textContent='Hola, '+D.usuario.nombre+' 👋';
-  pintarPagos(); pintarCasa(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function'){pintarNutri();pintarAjustes()}
+  pintarPagos(); pintarCasa(); pintarLimpieza(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function'){pintarNutri();pintarAjustes()}
 }
 
 function estadoPago(s){
@@ -1262,6 +1266,216 @@ function filaEquiv(l){var c=l.split('|');return '<div class="eqf"><span>'+nfmt(c
 if(D){pintarNutri();pintarAjustes()}
 </script>
 
+<style>
+  .lsem{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:12px}
+  .lsem div{background:#fff;border:1px solid var(--borde);border-radius:10px;text-align:center;padding:6px 0;font-size:12px;color:var(--gris);font-weight:600}
+  .lsem b{display:block;font-size:16px;color:var(--texto)} .lsem .hoy{border:2px solid var(--verde)}
+  .lsem i{font-style:normal;display:block;min-height:15px;font-size:11px;color:var(--verde)} .lsem .tarde i{color:var(--rojo)}
+  .lgrupo{font-size:14px;font-weight:700;color:var(--verde-osc);margin:14px 0 6px} .lgrupo.tarde{color:var(--rojo)}
+  .lcard{padding:2px 14px} .lcard .item{padding:11px 0}
+  .ldia{border:0;border-radius:99px;background:var(--verde-claro);color:var(--verde-osc);font-size:13px;font-weight:600;padding:8px 11px;white-space:nowrap}
+  .ldia.falta{background:#fff3d6;color:#8a5a00}
+  .ldias{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .ldias button{border:1px solid var(--borde);background:#fff;border-radius:10px;padding:11px 0;font-size:14px;font-weight:600;color:var(--texto)}
+  .ldias button.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+</style>
+<script>
+/* ---------- 🧹 Limpieza de la semana (lunes a domingo; días 1 a 7) ---------- */
+var CV='limp', LPEND={}, LTK={}, LSEL=null, LQ='';
+var LD_C=['','Lun','Mar','Mié','Jue','Vie','Sáb','Dom'], LD_L=['','lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+function ldow(f){return aFecha(f).getDay()||7}
+function llunes(){return masDias(D.hoy,1-ldow(D.hoy))}
+function lveces(t){return t.cada>1?1:t.veces}
+function lplazo(t){return t.cada===4?30:14}
+function lfrec(t){return t.cada===4?'1 vez al mes':t.cada===2?'Cada 15 días':t.veces===1?'1 vez por semana':t.veces+' veces por semana'}
+function ltarea(id){return D.limpieza.tareas.filter(function(t){return t.id===id})[0]}
+/** Días planeados para esta semana: el cambio de la semana si existe, si no los de siempre. */
+function lplan(t){return (t.semana&&t.semana.lunes===llunes()?t.semana.dias:t.dias).slice(0,lveces(t))}
+/** Registros de una tarea, con lo recién tocado aunque el servidor no haya contestado. */
+function lregs(id){
+  var L=D.limpieza.log.filter(function(x){return x.id===id&&LPEND[id+'|'+x.fecha]!==false});
+  Object.keys(LPEND).forEach(function(k){var p=k.split('|');if(p[0]===id&&LPEND[k]&&!L.some(function(x){return x.fecha===p[1]}))L.push({id:id,fecha:p[1],por:D.usuario.nombre})});
+  return L.sort(function(a,b){return a.fecha.localeCompare(b.fecha)});
+}
+/** Estado de la semana: hechas, y una entrada por cada vez que falta (día 1-7, o 0 si no tiene día). */
+function lestado(t){
+  var lun=llunes(), dom=masDias(lun,6), R=lregs(t.id), H=R.filter(function(x){return x.fecha>=lun}), ant=R.filter(function(x){return x.fecha<lun}).pop();
+  var ult=R.length?R[R.length-1].fecha:'';
+  if(t.cada>1&&!H.length&&ant&&masDias(ant.fecha,lplazo(t))>dom) return {hechas:H,faltan:[],ultima:ult,proxima:masDias(ant.fecha,lplazo(t))};
+  var dias=lplan(t), F=dias.slice();
+  while(F.length<lveces(t)) F.push(0);
+  H.forEach(function(x){
+    var d=ldow(x.fecha), i=F.indexOf(d);
+    if(i<0) i=F.findIndex(function(v){return v&&v<d});
+    if(i<0) i=F.indexOf(0);
+    F.splice(i<0?0:i,1);
+  });
+  return {hechas:H,faltan:F,ultima:ult};
+}
+
+function cver(v){CV=v;pintarLimpieza();window.scrollTo(0,0)}
+function pintarLimpieza(){
+  if(!D||!$('limp-cuerpo'))return;
+  var L=D.limpieza, v=L?CV:'mant';
+  $('casa-seg').style.display=L?'flex':'none';
+  $('casa-seg').innerHTML=[['limp','🧹 Limpieza'],['mant','🧰 Mantenimiento']].map(function(x){return '<button type="button" class="'+(v===x[0]?'on':'')+'" onclick="cver(\''+x[0]+'\')">'+x[1]+'</button>'}).join('');
+  $('limp-cuerpo').style.display=v==='limp'?'block':'none';
+  $('casa-mant').style.display=v==='mant'?'block':'none';
+  if(!L)return;
+
+  var hoy=ldow(D.hoy), lun=llunes(), G={}, hechas=[], luego=[], total=0, listas=0, sinDia=0, sinSiempre=false;
+  var T=L.tareas.filter(function(t){return !LQ||!t.quien||t.quien===LQ});
+  T.forEach(function(t){
+    var e=lestado(t);
+    if(t.dias.length<lveces(t)) sinSiempre=true;
+    if(e.proxima){luego.push({t:t,e:e});return}
+    total+=e.hechas.length+e.faltan.length; listas+=e.hechas.length;
+    e.hechas.forEach(function(x){hechas.push({t:t,x:x})});
+    e.faltan.forEach(function(d){if(!d)sinDia++;var k=d&&d<hoy?-1:d;(G[k]=G[k]||[]).push({t:t,e:e,d:d})});
+  });
+  var nHoy=(G[hoy]||[]).length+(G[-1]||[]).length, pct=total?Math.round(listas*100/total):0;
+  var h='<div class="resumen"><div class="card full"><div class="row"><div class="grow"><div class="k">Semana del '+fechaCorta(lun)+' al '+fechaCorta(masDias(lun,6))+'</div>'+
+    '<div class="v">'+(!total?'Nada pendiente':listas===total?'¡Casa al día! 🎉':listas+' de '+total+' hechas')+'</div></div>'+
+    '<div style="text-align:right"><div class="k">Para hoy</div><div class="v">'+nHoy+'</div></div></div><div class="barra"><i style="width:'+pct+'%"></i></div></div></div>';
+
+  h+='<div class="seg nseg">'+['','Jose','Dani'].map(function(q){return '<button type="button" class="'+(LQ===q?'on':'')+'" onclick="LQ=\''+q+'\';pintarLimpieza()">'+(q?'👤 '+q:'Todo')+'</button>'}).join('')+'</div>';
+  h+='<div class="lsem">';
+  for(var d=1;d<=7;d++){
+    var f=masDias(lun,d-1), n=0, ok=hechas.filter(function(y){return y.x.fecha===f}).length;
+    (d<hoy?G[-1]||[]:G[d]||[]).forEach(function(y){if(y.d===d)n++});
+    h+='<div class="'+(d===hoy?'hoy':'')+(d<hoy&&n?' tarde':'')+'">'+LD_C[d]+'<b>'+aFecha(f).getDate()+'</b><i>'+(ok?'✓'+ok:'')+(ok&&n?' ':'')+(n?'●'+n:'')+'</i></div>';
+  }
+  h+='</div>';
+  if(sinDia||sinSiempre) h+='<div class="card consejo"><div class="t">📅 '+(sinDia?'Falta acomodar '+sinDia+(sinDia===1?' tarea':' tareas')+' esta semana':'Hay tareas sin día fijo')+'</div>'+
+    '<div class="s" style="color:#5c4a00">Toquen "Elegir día" en cada una, o dejen que la app las reparta para que ningún día quede muy cargado.</div>'+
+    '<div class="acciones"><button class="btn chico" onclick="formRepartir()">✨ Repartir por mí</button></div></div>';
+
+  function fila(y){
+    var t=y.t, s=lveces(t)>1?y.e.hechas.length+' de '+t.veces+' esta semana':t.cada>1?lfrec(t)+(y.e.ultima?' · última '+fechaCorta(y.e.ultima):''):'';
+    if(y.d&&y.d<hoy) s='Era para el '+LD_L[y.d]+(s?' · '+s:'');
+    return '<div class="item"><div class="check" role="button" aria-label="Marcar '+esc(t.tarea)+'" onclick="tocarLimp(\''+t.id+'\',D.hoy,true)"></div>'+
+      '<div class="grow" onclick="formDias(\''+t.id+'\')"><div class="nom">'+esc(t.emoji)+' '+esc(t.tarea)+(t.quien?' <span class="pill gris">👤 '+esc(t.quien)+'</span>':'')+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'+
+      '<button class="ldia'+(y.d?'':' falta')+'" onclick="formDias(\''+t.id+'\')">'+(y.d?'📅 '+LD_C[y.d]:'Elegir día')+'</button></div>';
+  }
+  function grupo(k,tit,cls){if(G[k])h+='<div class="lgrupo '+(cls||'')+'">'+tit+'</div><div class="card lcard">'+G[k].map(fila).join('')+'</div>'}
+  grupo(-1,'⏰ Quedó de días anteriores','tarde');
+  grupo(hoy,'Hoy, '+LD_L[hoy]);
+  grupo(0,'Sin día todavía');
+  for(d=hoy+1;d<=7;d++) grupo(d,(d===hoy+1?'Mañana, ':'')+(d===hoy+1?LD_L[d]:LD_L[d].charAt(0).toUpperCase()+LD_L[d].slice(1))+' '+aFecha(masDias(lun,d-1)).getDate());
+  if(!L.tareas.length) h+='<div class="card vacio">Aún no hay tareas de limpieza.<br>Toquen el ＋ para agregar una.</div>';
+  if(hechas.length) h+='<div class="lgrupo">✅ Hecho esta semana</div><div class="card lcard">'+hechas.sort(function(a,b){return b.x.fecha.localeCompare(a.x.fecha)}).map(function(y){
+    return '<div class="item hecho"><div class="check" role="button" aria-label="Desmarcar '+esc(y.t.tarea)+'" onclick="tocarLimp(\''+y.t.id+'\',\''+y.x.fecha+'\',false)">✓</div><div class="grow" onclick="formDias(\''+y.t.id+'\')"><div class="nom">'+esc(y.t.emoji)+' '+esc(y.t.tarea)+'</div>'+
+      '<div class="s">'+LD_L[ldow(y.x.fecha)]+(y.x.por?' · '+esc(y.x.por):'')+'</div></div></div>'}).join('')+'</div>';
+  if(luego.length) h+='<div class="lgrupo">No toca esta semana</div><div class="card lcard">'+luego.map(function(y){
+    return '<div class="item" onclick="formDias(\''+y.t.id+'\')"><div class="grow"><div class="nom">'+esc(y.t.emoji)+' '+esc(y.t.tarea)+'</div><div class="s">'+lfrec(y.t)+' · toca otra vez a más tardar el '+LD_L[ldow(y.e.proxima)]+' '+fechaCorta(y.e.proxima)+'</div></div></div>'}).join('')+'</div>';
+  $('limp-cuerpo').innerHTML=h;
+}
+
+function tocarLimp(id,f,nuevo){
+  var k=id+'|'+f, tk={};
+  if(nuevo&&lregs(id).some(function(x){return x.fecha===f})) return toast('Ya está marcada ese día');
+  LPEND[k]=nuevo; LTK[k]=tk; pintarLimpieza();
+  if(nuevo)toast('✅ '+ltarea(id).tarea);
+  function fin(log){ if(LTK[k]!==tk)return; delete LPEND[k]; if(log)D.limpieza.log=log; pintarLimpieza(); }
+  google.script.run.withSuccessHandler(function(r){fin(r.log)})
+    .withFailureHandler(function(e){fin();toast('⚠️ No se guardó: '+(e&&e.message?e.message:e))}).marcarLimpieza(id,f,nuevo);
+}
+
+/* Acomodar una tarea en sus días */
+function formDias(id){
+  var t=ltarea(id), n=lveces(t), ay=masDias(D.hoy,-1);
+  LSEL=lplan(t).slice();
+  var solo=LSEL.join()!==t.dias.join()&&t.dias.length>0; // ya tiene un cambio solo para esta semana
+  abrir('<h3>'+esc(t.emoji)+' '+esc(t.tarea)+'</h3><div class="s">'+lfrec(t)+'. '+(n>1?'Escojan hasta '+n+' días.':'Escojan el día.')+'</div>'+
+    '<label>¿Quién la hace?</label>'+segQuien(t.quien)+
+    '<label>¿Qué día la hacen?</label><div class="ldias" id="l-d"></div>'+
+    '<label>¿Para cuándo?</label><div class="seg" id="l-a"><button type="button" class="'+(solo?'':'on')+'" onclick="setSeg(this)">Todas las semanas</button><button type="button" class="'+(solo?'on':'')+'" onclick="setSeg(this)">Solo esta</button></div>'+
+    '<div class="acciones"><button class="btn" onclick="guardarDias(\''+id+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button></div>'+
+    '<div class="sep"></div><label>¿Ya la hicieron otro día?</label><div class="row"><div class="grow"><input id="l-f" type="date" max="'+D.hoy+'" min="'+masDias(D.hoy,-59)+'" value="'+ay+'"></div><button class="btn sec" onclick="marcarOtro(\''+id+'\')">Marcar</button></div>'+
+    '<div class="acciones"><button class="btn sec chico" onclick="formLimp(\''+id+'\')">✏️ Editar tarea</button></div>');
+  pintarLsel(n);
+}
+function segQuien(q){return '<div class="seg" id="l-q">'+['Jose','Dani',''].map(function(x){return '<button type="button" data-q="'+x+'" class="'+((q||'')===x?'on':'')+'" onclick="setSeg(this)">'+(x?'👤 '+x:'Cualquiera')+'</button>'}).join('')+'</div>'}
+function valQuien(){return $('l-q').querySelector('.on').dataset.q}
+function marcarOtro(id){
+  var f=$('l-f').value;
+  if(!f||f>D.hoy||f<masDias(D.hoy,-59)) return toast('Escojan una fecha de los últimos 60 días');
+  cerrar();tocarLimp(id,f,true);
+}
+function pintarLsel(n){$('l-d').innerHTML=[1,2,3,4,5,6,7].map(function(d){return '<button type="button" class="'+(LSEL.indexOf(d)>=0?'on':'')+'" onclick="elegirLdia('+d+','+n+')">'+LD_C[d]+'</button>'}).join('')}
+function elegirLdia(d,n){var i=LSEL.indexOf(d);if(i>=0)LSEL.splice(i,1);else{LSEL.push(d);if(LSEL.length>n)LSEL.shift()}pintarLsel(n)}
+function guardarDias(id){
+  var solo=$('l-a').children[1].classList.contains('on'), hoy=ldow(D.hoy), lun=llunes(), antes=lplan(ltarea(id)), c={id:id,quien:valQuien()};
+  // Un día que ya pasó y se escoge apenas ahora cuenta desde la otra semana: no nace atrasado.
+  var util=LSEL.filter(function(d){return d>=hoy||antes.indexOf(d)>=0});
+  if(solo) c.semana={lunes:lun,dias:util};
+  else if(LSEL.join()!==antes.join()||ltarea(id).dias.join()!==antes.join()){c.dias=LSEL.slice(); c.semana=util.length===LSEL.length?null:{lunes:lun,dias:util}}
+  llamar('planLimpieza',[c],function(){cerrar();toast(solo&&util.length<LSEL.length?'Ese día ya pasó esta semana':'📅 Guardado')});
+}
+
+/* Repartir las que no tienen día */
+function formRepartir(){
+  var S=repartoSemana(), F=repartoFijo();
+  abrir('<h3>✨ Repartir por mí</h3><div class="s">Solo acomoda lo que no tiene día. Después pueden cambiar cualquiera con un toque.</div><div class="acciones" style="flex-direction:column">'+
+    (S.length?'<button class="btn" onclick="repartir(\'semana\')">Lo de esta semana, de hoy al domingo</button>':'')+
+    (F.length?'<button class="btn" onclick="repartir(\'fijo\')">Días fijos, desde la próxima semana</button>':'')+
+    (S.length&&F.length?'<button class="btn" onclick="repartir(\'todo\')">Las dos cosas</button>':'')+
+    '<button class="btn sec" onclick="cerrar()">Cancelar</button></div>');
+}
+/** Escoge, de los días posibles, el menos cargado; si empatan, el más lejos de los otros días de la misma tarea. */
+function ldiaLibre(carga,usados,desde){
+  var mejor=0, pm=null;
+  for(var d=desde;d<=7;d++){
+    if(usados.indexOf(d)>=0)continue;
+    var lejos=usados.length?Math.min.apply(null,usados.map(function(u){return Math.min(Math.abs(u-d),7-Math.abs(u-d))})):3;
+    var p=carga[d]*10+(lejos<2?15:0)-lejos;
+    if(pm===null||p<pm){pm=p;mejor=d}
+  }
+  return mejor;
+}
+function repartoSemana(){
+  var hoy=ldow(D.hoy), carga=[0,0,0,0,0,0,0,0], out=[], E=D.limpieza.tareas.map(function(t){return {t:t,e:lestado(t)}});
+  E.forEach(function(x){x.e.faltan.forEach(function(d){if(d)carga[Math.max(d,hoy)]++})});
+  E.sort(function(a,b){return lveces(b.t)-lveces(a.t)}).forEach(function(x){
+    var faltan=x.e.faltan.filter(function(d){return !d}).length, plan=lplan(x.t), us=plan.concat(x.e.hechas.map(function(y){return ldow(y.fecha)})), nuevos=[];
+    while(faltan-->0){var d=ldiaLibre(carga,us,hoy);if(!d)break;carga[d]++;us.push(d);nuevos.push(d)}
+    // Los días ya cumplidos se guardan también, para que la cuenta de la semana calce.
+    if(nuevos.length)out.push({id:x.t.id,semana:{lunes:llunes(),dias:plan.concat(x.e.hechas.map(function(y){return ldow(y.fecha)}),nuevos).filter(function(v,i,a){return a.indexOf(v)===i}).slice(-lveces(x.t))}});
+  });
+  return out;
+}
+function repartoFijo(){
+  var carga=[0,0,0,0,0,0,0,0], out=[], lun=llunes();
+  D.limpieza.tareas.forEach(function(t){t.dias.forEach(function(d){carga[d]++})});
+  D.limpieza.tareas.slice().sort(function(a,b){return lveces(b)-lveces(a)}).forEach(function(t){
+    var dias=t.dias.slice(), n=dias.length;
+    while(dias.length<lveces(t)){var d=ldiaLibre(carga,dias,1);if(!d)break;carga[d]++;dias.push(d)}
+    if(dias.length>n)out.push({id:t.id,dias:dias,semana:{lunes:lun,dias:lplan(t)}});
+  });
+  return out;
+}
+function repartir(que){
+  var S=que==='fijo'?[]:repartoSemana(), C=que==='semana'?[]:repartoFijo();
+  S.forEach(function(s){var c=C.filter(function(x){return x.id===s.id})[0];if(c)c.semana=s.semana;else C.push(s)});
+  llamar('planLimpieza',C,function(){cerrar();toast('✨ Listo, ya quedaron repartidas')});
+}
+
+/* Crear o editar una tarea */
+function formLimp(id){
+  var t=id?ltarea(id):{tarea:'',emoji:'🧽',veces:1,cada:1,quien:''}, val=t.cada===4?'m':t.cada===2?'q':String(t.veces);
+  abrir('<h3>'+(id?'Editar tarea':'🧹 Nueva tarea de limpieza')+'</h3>'+
+    '<label>Tarea</label><input id="l-t" value="'+esc(t.tarea)+'" placeholder="Limpiar ventanas, sacudir…">'+
+    '<div class="dos"><div><label>¿Cada cuánto?</label><select id="l-v">'+[1,2,3,4,5,6,7].map(function(n){return '<option value="'+n+'"'+(val===String(n)?' selected':'')+'>'+(n===1?'1 vez por semana':n===7?'Todos los días':n+' veces por semana')+'</option>'}).join('')+
+    '<option value="q"'+(val==='q'?' selected':'')+'>Cada 15 días</option><option value="m"'+(val==='m'?' selected':'')+'>1 vez al mes</option></select></div><div><label>Emoji</label><input id="l-e" maxlength="8" value="'+esc(t.emoji)+'"></div></div><label>¿Quién la hace?</label>'+segQuien(t.quien)+
+    '<div class="acciones"><button class="btn" onclick="guardarLimp(\''+(id||'')+'\')">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (id?'<button class="btn peligro" onclick="confirmar(\'¿Borrar esta tarea de limpieza?\',function(){llamar(\'borrarLimpieza\',\''+id+'\')})">Borrar</button>':'')+'</div>');
+}
+function guardarLimp(id){
+  var v=$('l-v').value;
+  llamar('saveLimpieza',{id:id,tarea:$('l-t').value.trim(),emoji:$('l-e').value.trim(),quien:valQuien(),veces:v>0?v:1,cada:v==='q'?2:v==='m'?4:1},function(){cerrar();toast('Guardado')});
+}
+</script>
+
 <script>
 /* ---------- 🔔 Notificaciones (solo en la página de GitHub; el link viejo de Apps Script no las permite) ---------- */
 var PUSH={reg:null,sub:null,listo:false};
@@ -1269,7 +1483,7 @@ var PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification
 var ES_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 function b64uBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(b,function(c){return c.charCodeAt(0)})}
 function pushDatos(s){var j=s.toJSON();return {endpoint:s.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,equipo:ES_IOS?'iPhone':/Android/.test(navigator.userAgent)?'Android':'Computadora'}}
-function abrirTab(t){if(['pagos','casa','cdps','fondo','nutri','super'].indexOf(t)<0)return;cerrar();if(t==='nutri'){NV='hoy';NP=null;NDIA=null}ir(t);if(D)pintar()}
+function abrirTab(t){if(['pagos','casa','cdps','fondo','nutri','super'].indexOf(t)<0)return;cerrar();if(t==='nutri'){NV='hoy';NP=null;NDIA=null}if(t==='casa')CV='mant';ir(t);if(D)pintar()}
 if(location.hash.length>1&&location.hash.indexOf('=')<0){abrirTab(location.hash.slice(1));history.replaceState(null,'',location.pathname)}
 if(PUSH_OK){
   navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.tab)abrirTab(e.data.tab)});
