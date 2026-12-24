@@ -22,7 +22,8 @@ self.addEventListener('notificationclick', e => {
 const PAGINA = 'dj-hogar-pagina';
 self.addEventListener('fetch', e => {
   if (e.request.mode !== 'navigate' || new URL(e.request.url).origin !== location.origin) return;
-  const red = fetch(e.request).then(async r => {
+  // no-cache: pregunta siempre a GitHub, que si no deja ver hasta 10 minutos la versión anterior.
+  const red = fetch(e.request.url, { cache: 'no-cache' }).then(async r => {
     if (r.ok) await (await caches.open(PAGINA)).put('./', r.clone());
     return r;
   });
