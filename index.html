@@ -472,7 +472,7 @@ function pintarAjustes(){
     (a.ultimaRevision?'<br>Última revisión: '+esc(a.ultimaRevision):'')+'<br>Se envían a los dos correos.</div>'+
     '<div class="acciones"><button class="btn sec chico" onclick="llamar(\'activarAvisos\',function(){toast(\'✉️ Avisos activados\')})">'+(a.activadosPor?'Reactivar avisos':'Activar avisos')+'</button>'+
     '<button class="btn sec chico" onclick="llamar(\'correoPrueba\',function(){toast(\'Correo de prueba enviado\')})">Enviar correo de prueba</button></div></div>'+
-    htmlHorarios()+
+    htmlHorarios()+(typeof htmlAvisoLimp==='function'?htmlAvisoLimp():'')+
     '<div class="card"><div class="t">👤 '+esc(D.usuario.nombre)+'</div><div class="s">'+esc(D.usuario.email)+'</div><div class="acciones"><button class="btn sec chico" onclick="cerrarSesion()">Cerrar sesión</button></div></div>'+'<div class="s" style="text-align:center">Los datos viven en el Google Sheet "DJ Hogar".</div>';
 }
 /** Horas de los recordatorios del checklist, por persona. Al tocar una se edita. */
@@ -1460,6 +1460,20 @@ function repartir(que){
   llamar('planLimpieza',C,function(){cerrar();toast('✨ Listo, ya quedaron repartidas')});
 }
 
+/* Hora del aviso, en Ajustes */
+function htmlAvisoLimp(){
+  var L=D.limpieza; if(!L||L.hora===undefined)return '';
+  return '<div class="card"><div class="t">🧹 Aviso de limpieza</div><div class="s">'+(L.hora?'Todos los días a las '+hora12(L.hora)+', a cada uno le llega lo que le toca.':'Apagado.')+' Es una notificación, no un correo.</div>'+
+    '<div class="acciones"><button class="btn sec chico" onclick="formHoraLimp()">'+(L.hora?'Cambiar hora':'Activar')+'</button></div></div>';
+}
+function formHoraLimp(){
+  var h=D.limpieza.hora;
+  abrir('<h3>🧹 Aviso de limpieza</h3><label>¿A qué hora?</label><input id="l-h" type="time" value="'+esc(h||'08:00')+'"><div class="s">La hora es la misma para los dos.</div>'+
+    '<div class="acciones"><button class="btn" onclick="if($(\'l-h\').value)guardarHoraLimp($(\'l-h\').value)">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>'+
+    (h?'<button class="btn peligro" onclick="guardarHoraLimp(\'\')">Apagar</button>':'')+'</div>');
+}
+function guardarHoraLimp(h){llamar('horaLimpieza',h,function(){cerrar();toast(h?'🧹 El aviso llega a las '+hora12(h):'Aviso de limpieza apagado')})}
+
 /* Crear o editar una tarea */
 function formLimp(id){
   var t=id?ltarea(id):{tarea:'',emoji:'🧽',veces:1,cada:1,quien:''}, val=t.cada===4?'m':t.cada===2?'q':String(t.veces);
@@ -1483,7 +1497,7 @@ var PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification
 var ES_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 function b64uBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(b,function(c){return c.charCodeAt(0)})}
 function pushDatos(s){var j=s.toJSON();return {endpoint:s.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,equipo:ES_IOS?'iPhone':/Android/.test(navigator.userAgent)?'Android':'Computadora'}}
-function abrirTab(t){if(['pagos','casa','cdps','fondo','nutri','super'].indexOf(t)<0)return;cerrar();if(t==='nutri'){NV='hoy';NP=null;NDIA=null}if(t==='casa')CV='mant';ir(t);if(D)pintar()}
+function abrirTab(t){if(t==='limp'){cerrar();CV='limp';ir('casa');if(D)pintar();return}if(['pagos','casa','cdps','fondo','nutri','super'].indexOf(t)<0)return;cerrar();if(t==='nutri'){NV='hoy';NP=null;NDIA=null}if(t==='casa')CV='mant';ir(t);if(D)pintar()}
 if(location.hash.length>1&&location.hash.indexOf('=')<0){abrirTab(location.hash.slice(1));history.replaceState(null,'',location.pathname)}
 if(PUSH_OK){
   navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.tab)abrirTab(e.data.tab)});
@@ -1516,9 +1530,9 @@ function pushDesactivar(){
 function pushTarjeta(){
   var h='<div class="card"><div class="t">🔔 Notificaciones en este teléfono</div>';
   if(!PUSH_OK) h+='<div class="s">'+(ES_IOS?'En iPhone funcionan solo desde el ícono de DJ Hogar en la pantalla de inicio, con iOS 16.4 o más nuevo. En Safari: Compartir → Agregar a inicio, y ábranla desde ahí.':'Este navegador no las permite.')+'</div>';
-  else if(pushActiva()) h+='<div class="s">Activas para '+esc(D.usuario.nombre)+': checklist, pagos, CDPs, casa y fondo.</div><div class="acciones"><button class="btn sec chico" onclick="llamar(\'pruebaPush\',function(){toast(\'🔔 Enviada\')})">Enviar una de prueba</button><button class="btn sec chico" onclick="pushDesactivar()">Desactivar</button></div>';
+  else if(pushActiva()) h+='<div class="s">Activas para '+esc(D.usuario.nombre)+': checklist, limpieza, pagos, CDPs, casa y fondo.</div><div class="acciones"><button class="btn sec chico" onclick="llamar(\'pruebaPush\',function(){toast(\'🔔 Enviada\')})">Enviar una de prueba</button><button class="btn sec chico" onclick="pushDesactivar()">Desactivar</button></div>';
   else if(Notification.permission==='denied') h+='<div class="s">Están bloqueadas. En el teléfono: Ajustes → Notificaciones → DJ Hogar → Permitir.</div>';
-  else h+='<div class="s">Checklist, pagos, CDPs, casa y fondo. Cada uno las activa en su teléfono.</div><div class="acciones"><button class="btn chico" onclick="pushActivar()">Activar notificaciones</button></div>';
+  else h+='<div class="s">Checklist, limpieza, pagos, CDPs, casa y fondo. Cada uno las activa en su teléfono.</div><div class="acciones"><button class="btn chico" onclick="pushActivar()">Activar notificaciones</button></div>';
   return h+'</div>';
 }
 </script>
