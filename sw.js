@@ -1,4 +1,4 @@
-// DJ Hogar: recibe las notificaciones y abre la app en la pestaña que corresponde.
+// DJ Hogar: recibe las notificaciones, abre la app en la pestaña que corresponde y la deja abrir aunque no haya señal.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
@@ -15,4 +15,22 @@ self.addEventListener('notificationclick', e => {
     if (cs.length) { cs[0].postMessage({ tab }); return cs[0].focus(); }
     return self.clients.openWindow('./#' + tab);
   }));
+});
+
+// La página (sin datos, solo la interfaz) queda guardada. Siempre se busca la versión nueva primero;
+// la guardada se usa solo si la red falla o tarda más de 3 segundos.
+const PAGINA = 'dj-hogar-pagina';
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate' || new URL(e.request.url).origin !== location.origin) return;
+  const red = fetch(e.request).then(async r => {
+    if (r.ok) await (await caches.open(PAGINA)).put('./', r.clone());
+    return r;
+  });
+  e.waitUntil(red.catch(() => {}));
+  e.respondWith((async () => {
+    const guardada = await (await caches.open(PAGINA)).match('./');
+    if (!guardada) return red;
+    const tarde = new Promise(ok => setTimeout(ok, 3000, guardada));
+    return Promise.race([red.catch(() => guardada), tarde]);
+  })());
 });

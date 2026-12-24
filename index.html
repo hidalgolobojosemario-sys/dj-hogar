@@ -98,6 +98,8 @@
   .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--verde-osc);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;display:none;max-width:90%;text-align:center}
   .cargando{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#8fd8e8,transparent);background-size:200% 100%;animation:car 1s linear infinite;z-index:40;display:none}
   @keyframes car{from{background-position:200% 0}to{background-position:-200% 0}}
+  .hoja.ocupada{pointer-events:none;opacity:.6}
+  #sinred{position:fixed;left:12px;right:84px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:8;display:none;background:#fff3d6;color:#8a5a00;border:1px solid #f2c45a;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600}
   .consejo{background:#fffbea;border-color:#f0e2b0}
   .consejo .t{color:#6b5200}
   .det{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin-top:10px}
@@ -117,9 +119,13 @@
 var API_URL = 'https://script.google.com/macros/s/AKfycbxaKScAawHr6Y--62S8pv9THFQR45d0xlwYzIx9P7JX_MtOvaUYtsWPRyB0aVbAw4IZ6A/exec';
 var CLIENT_ID = '663540482041-2e4t4h92vv7ke4fqicg8n89flapcucbi.apps.googleusercontent.com';
 function apiLlamar(fn, args){
-  return fetch(API_URL, {method:'POST', body: JSON.stringify({fn:fn, args:args||[], token: localStorage.getItem('djToken')})})
+  var corte = new AbortController(), reloj = setTimeout(function(){ corte.abort(); }, 60000);
+  return fetch(API_URL, {method:'POST', signal:corte.signal, body: JSON.stringify({fn:fn, args:args||[], token: localStorage.getItem('djToken')})})
     .then(function(r){ return r.json(); })
-    .then(function(r){ if(r.ok) return r.data; var e=new Error(r.error||'Error'); e.auth=r.auth; throw e; });
+    // Sin señal, sin respuesta a tiempo o una página de error de Google: se puede volver a intentar (e.red).
+    .catch(function(){ var e=new Error('No hay conexión con el servidor'); e.red=true; throw e; })
+    .finally(function(){ clearTimeout(reloj); })
+    .then(function(r){ if(r.ok) return r.data; var e=new Error(r.error||'Error'); e.auth=r.auth; e.red=r.reintentar; throw e; });
 }
 function corredor(h){
   return new Proxy({}, {get:function(_, k){
@@ -127,8 +133,8 @@ function corredor(h){
     if(k==='withFailureHandler') return function(f){ return corredor({ok:h.ok, fail:f}); };
     return function(){
       var args=[].slice.call(arguments);
-      apiLlamar(k, args).then(function(d){ if(h.ok) h.ok(d); })
-        .catch(function(e){ if(e.auth){ localStorage.removeItem('djToken'); pedirLogin(e.message); } if(h.fail) h.fail(e); });
+      apiLlamar(k, args).then(function(d){ if(h.ok) h.ok(d); },
+        function(e){ if(e.auth){ localStorage.removeItem('djToken'); localStorage.removeItem('djDatos'); pedirLogin(e.message); } if(h.fail) h.fail(e); });
     };
   }});
 }
@@ -146,8 +152,10 @@ function iniciarSesion(){
   var q = {client_id:CLIENT_ID, redirect_uri:redirect, response_type:'id_token', scope:'openid email', nonce:nonce, prompt:'select_account'};
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function(k){return k+'='+encodeURIComponent(q[k])}).join('&');
 }
-function cerrarSesion(){
-  var t=localStorage.getItem('djToken'); localStorage.removeItem('djToken');
+function cerrarSesion(seguro){
+  if(COLA.length && !seguro) return confirmar('Hay '+COLA.length+(COLA.length===1?' cambio':' cambios')+' sin guardar. ¿Cerrar sesión y perderlos?', function(){ cerrarSesion(true); });
+  // Los datos guardados en el teléfono se borran con la sesión. S y COLA quedan vacíos para que nada los vuelva a escribir.
+  var t=localStorage.getItem('djToken'); localStorage.removeItem('djToken'); COLA=[]; S=null; borrarLocal();
   fetch(API_URL,{method:'POST',body:JSON.stringify({fn:'logout',token:t})}).finally(function(){ location.reload(); });
 }
 // Vuelta de Google con el id_token en el #fragmento.
@@ -256,6 +264,7 @@ var __vuelta = (function(){
 
 <div class="velo" id="velo" onclick="if(event.target===this)cerrar()"><div class="hoja" id="hoja"></div></div>
 <div class="toast" id="toast"></div>
+<div id="sinred" onclick="verCola()"></div>
 
 <script>
 var D = null, TAB = 'pagos', editFrec = false;
@@ -275,17 +284,242 @@ function envolverFechas(){[].forEach.call(document.querySelectorAll('input[type=
   inp.addEventListener('click',function(){try{inp.showPicker()}catch(e){}});up();
 })}
 new MutationObserver(envolverFechas).observe(document.documentElement,{childList:true,subtree:true});
-function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},2500)}
+function toast(t,ms){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},ms||2500)}
 function cargando(on){$('cargando').style.display=on?'block':'none'}
+
+/* ---------- ⚡ Datos: lo que se toca se ve de una vez y se guarda por detrás ----------
+   S es lo último que confirmó el servidor. COLA son los cambios que faltan de guardar.
+   D (lo que se pinta) siempre es S con los cambios de COLA encima. Si el servidor rechaza uno, sale de COLA y D vuelve solo. */
+var S=null, COLA=[], ENVIANDO=false, EPOCA=0, REINTENTO=0, RELOJ=null, SINRED=false, VIEJO=false;
+var EN_WEB=typeof API_URL!=='undefined'; // solo la página de GitHub guarda datos en el teléfono
+var OP_VIVE=5.5*3600e3;                  // el servidor recuerda 6 h los cambios hechos; después no es seguro repetirlos
+var DATOS_VIVEN=14*86400e3;
+
+function copia(o){return JSON.parse(JSON.stringify(o))}
+function nuevoId(n){var a=new Uint8Array(n||4);crypto.getRandomValues(a);return [].map.call(a,function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
+function hoyCR(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
+function horaCR(){return new Intl.DateTimeFormat('en-GB',{timeZone:'America/Costa_Rica',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())}
+
+/* Copia en el teléfono. Tiene datos de plata y de salud: borrarLocal() la quita al cerrar sesión. */
+function guardarLocal(){
+  if(!EN_WEB||!localStorage.getItem('djToken'))return;
+  try{if(S)localStorage.setItem('djDatos',JSON.stringify({t:Date.now(),d:S}))}catch(e){localStorage.removeItem('djDatos')}
+}
+function guardarCola(){
+  if(!EN_WEB||!S)return;
+  var L=COLA.filter(function(o){return !o.espera});
+  try{if(L.length)localStorage.setItem('djCola',JSON.stringify({de:S.usuario.email,ops:L.map(function(o){return {op:o.op,fn:o.fn,args:o.args,t:o.t}})}));else localStorage.removeItem('djCola')}catch(e){}
+}
+function borrarLocal(){localStorage.removeItem('djDatos');localStorage.removeItem('djCola')}
+
+function repintar(){
+  D=copia(S);
+  COLA.forEach(function(o){var f=AL_INSTANTE[o.fn];if(f&&!o.espera)try{f.apply(D,o.args)}catch(e){console.error(o.fn,e)}});
+  pintar(); pintarEstado();
+}
+function recibir(d){S=d;VIEJO=false;SINRED=false;guardarLocal();repintar()}
+
+/** Abre con lo último que se guardó en este teléfono, mientras llega lo nuevo. */
+function abrirGuardado(){
+  if(!EN_WEB)return;
+  try{
+    var g=JSON.parse(localStorage.getItem('djDatos')||'null');
+    if(!g||!(Date.now()-g.t<DATOS_VIVEN))return localStorage.removeItem('djDatos');
+    S=pasarAHoy(g.d); VIEJO=true; repintar(); retomarCola();
+  }catch(e){S=D=null;VIEJO=false;localStorage.removeItem('djDatos')}
+}
+/** Cambios que quedaron sin guardar cuando se cerró la app. Solo se retoman si es la misma persona. */
+function retomarCola(){
+  if(!EN_WEB||!S||retomarCola.ya)return; retomarCola.ya=true;
+  try{
+    var g=JSON.parse(localStorage.getItem('djCola')||'null'); if(!g)return;
+    var L=g.de===S.usuario.email?g.ops:[], V=L.filter(function(o){return Date.now()-o.t<OP_VIVE&&AL_INSTANTE[o.fn]});
+    if(V.length<L.length)toast('⚠️ '+(L.length-V.length)+' cambio(s) de hace horas no se guardaron. Revisen la lista.',7000);
+    COLA=V.concat(COLA); guardarCola(); if(V.length){repintar();enviarCola()}
+  }catch(e){localStorage.removeItem('djCola')}
+}
 
 function llamar(fn){
   var args=[].slice.call(arguments,1), ok=null;
   if(typeof args[args.length-1]==='function') ok=args.pop();
+  if(!S||!EN_COLA[fn]) return llamarDirecto(fn,args,ok);
+  var al=AL_INSTANTE[fn], falta=REVISAR[fn]&&REVISAR[fn].apply(null,args);
+  if(falta) return toast('⚠️ '+falta);
+  if(PREPARAR[fn]) PREPARAR[fn](args);
+  if(!al&&COLA.some(function(o){return o.espera&&o.fn===fn})) return toast('Un momento, se está guardando');
+  COLA.push({op:nuevoId(8),fn:fn,args:JSON.parse(JSON.stringify(args)),t:Date.now(),espera:!al,ok:al?null:ok});
+  if(al){guardarCola();repintar();if(ok)ok(D)} else {$('hoja').classList.add('ocupada');pintarEstado()}
+  enviarCola();
+}
+/** Lo que no es un cambio de datos: cargar todo, activar avisos, correo o notificación de prueba. */
+function llamarDirecto(fn,args,ok){
   cargando(true);
-  var r=google.script.run.withSuccessHandler(function(data){cargando(false);if(data&&data.usuario){D=data;pintar()} if(ok)ok(data)})
-    .withFailureHandler(function(e){cargando(false);toast('⚠️ '+(e&&e.message?e.message:e))});
+  var ep=EPOCA, r=google.script.run.withSuccessHandler(function(d){cargando(false);if(d&&d.usuario&&ep===EPOCA&&!COLA.length)recibir(d);if(ok)ok(d);retomarCola()})
+    .withFailureHandler(function(e){cargando(false);if(fn==='getAll'&&S){SINRED=!!e.red;pintarEstado()}else{if(fn==='getAll'&&e&&e.red)setTimeout(function(){if(!S)llamar('getAll')},5000);toast('⚠️ '+(e&&e.message?e.message:e))}});
   r[fn].apply(r,args);
 }
+/** Trae los cambios de la otra persona. Si mientras tanto se tocó algo, esa respuesta ya es vieja y se ignora. */
+function refrescar(){
+  if(COLA.length)return enviarCola();
+  if(refrescar.va)return; refrescar.va=true;
+  var ep=EPOCA;
+  google.script.run.withSuccessHandler(function(d){refrescar.va=false;if(ep===EPOCA&&!COLA.length)recibir(d);retomarCola()})
+    .withFailureHandler(function(e){refrescar.va=false;if(S){SINRED=!!(e&&e.red);pintarEstado()}else toast('⚠️ '+(e&&e.message?e.message:e))}).getAll();
+}
+
+/** Manda juntos todos los cambios que haya. Mientras viajan, los nuevos esperan y salen en el siguiente envío. */
+function enviarCola(){
+  if(ENVIANDO||!COLA.length||!S||(EN_WEB&&!localStorage.getItem('djToken')))return;
+  clearTimeout(RELOJ); ENVIANDO=true; EPOCA++; pintarEstado();
+  var L=COLA.slice(0,20);
+  function listo(){ENVIANDO=false;EPOCA++}
+  google.script.run.withSuccessHandler(function(r){
+    listo(); REINTENTO=0; SINRED=false;
+    var R={}, mal=[]; r.res.forEach(function(x){R[x.op]=x});
+    Object.keys(r.partes).forEach(function(k){S[k]=r.partes[k]}); S.hoy=r.hoy;
+    COLA=COLA.filter(function(o){return !R[o.op]}); guardarCola(); guardarLocal(); soltarHoja(); repintar();
+    L.forEach(function(o){var x=R[o.op];if(!x)return;if(!x.ok)mal.push(x.error);else if(o.ok)o.ok(D)});
+    if(mal.length)toast('⚠️ No se guardó'+(mal.length>1?' ('+mal.length+' cambios)':'')+': '+mal[0],7000);
+    if(COLA.length)enviarCola();else if(VIEJO)refrescar(); // la carga inicial se ignoró porque ya había cambios
+  }).withFailureHandler(function(e){
+    listo();
+    if(e&&e.auth){soltarHoja(true);pintarEstado();return} // la cola queda guardada; sigue después de iniciar sesión
+    if(e&&e.red){ // sin señal: no se pierde nada, se vuelve a intentar
+      SINRED=true; REINTENTO++;
+      // Lo que tiene un formulario abierto no se deja esperando para siempre.
+      if(REINTENTO>=3&&COLA.some(function(o){return o.espera})){soltarHoja(true);toast('⚠️ No hay conexión con el servidor. Revisen si se guardó antes de repetirlo.',7000)}
+      if(COLA.length)RELOJ=setTimeout(enviarCola,[2000,5000,10000,20000,30000][Math.min(REINTENTO-1,4)]);
+      repintar(); return;
+    }
+    var ids=L.map(function(o){return o.op}); COLA=COLA.filter(function(o){return ids.indexOf(o.op)<0});
+    guardarCola(); soltarHoja(); repintar(); toast('⚠️ No se guardó: '+(e&&e.message?e.message:e),7000);
+  }).lote(L.map(function(o){return {op:o.op,fn:o.fn,args:o.args}}));
+}
+function soltarHoja(quitar){if(quitar)COLA=COLA.filter(function(o){return !o.espera});if(!COLA.some(function(o){return o.espera}))$('hoja').classList.remove('ocupada')}
+
+function pintarEstado(){
+  cargando(ENVIANDO);
+  var n=COLA.length, e=$('sinred');
+  e.style.display=SINRED?'block':'none';
+  e.textContent=n?'📶 Sin conexión · '+n+(n===1?' cambio':' cambios')+' por guardar':'📶 Sin conexión · datos guardados en el teléfono';
+  if(D)$('hola').textContent='Hola, '+D.usuario.nombre+' 👋'+(VIEJO&&!SINRED?' · actualizando…':'');
+}
+function verCola(){
+  if(!COLA.length)return refrescar();
+  abrir('<h3>📶 Cambios por guardar: '+COLA.length+'</h3><div class="s">Quedan en este teléfono y se guardan solos cuando vuelva la conexión.</div><div class="acciones"><button class="btn" onclick="cerrar();enviarCola()">Intentar ahora</button><button class="btn peligro" onclick="cerrar();descartarCola()">Descartarlos</button></div>');
+}
+function descartarCola(){if(ENVIANDO)return toast('Un momento, se están guardando');COLA=[];clearTimeout(RELOJ);SINRED=false;guardarCola();soltarHoja();repintar();refrescar()}
+
+/* ---------- lo que hace cada cambio en los datos (igual que el servidor; this = D) ---------- */
+function num(v){var n=Number(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n}
+function difDias(a,b){return Math.round((aFecha(b)-aFecha(a))/864e5)}
+function quitar(L,id){for(var i=L.length-1;i>=0;i--)if(String(L[i].id)===String(id))L.splice(i,1)}
+function poner(L,o){for(var i=0;i<L.length;i++)if(String(L[i].id)===String(o.id)){for(var k in o)L[i][k]=o[k];return L[i]}L.push(o);return o}
+function uno(L,id){return L.filter(function(x){return String(x.id)===String(id)})[0]||{}}
+function porDias(a,b){return (a.dias===null?99999:a.dias)-(b.dias===null?99999:b.dias)}
+function calcPago(s,hoy){
+  var p=hoy.split('-').map(Number), m=p[1]-1+(s.pagadoEsteMes?1:0), ult=new Date(p[0],m+1,0).getDate();
+  s.proxFecha=aYmd(new Date(p[0],m,Math.min(Math.max(1,s.dia),ult))); s.proxPeriodo=s.proxFecha.slice(0,7); s.proxDias=difDias(hoy,s.proxFecha);
+}
+function calcMantUi(m,hoy){
+  if(m.unaVez){m.proxima=m.limite||'';m.dias=m.limite?difDias(hoy,m.limite):null;return}
+  if(!m.ultima)m.proxima=hoy;
+  else{
+    var d=aFecha(m.ultima), n=m.cada, u=m.unidad, y=d.getFullYear(), me=d.getMonth(), dd=d.getDate();
+    m.proxima=aYmd(u==='días'?new Date(y,me,dd+n):u==='semanas'?new Date(y,me,dd+7*n):u==='años'?new Date(y+n,me,dd):new Date(y,me+n,Math.min(dd,new Date(y,me+n+1,0).getDate())));
+  }
+  m.dias=difDias(hoy,m.proxima);
+}
+function diasLimp(v,n){return (v||[]).map(Number).filter(function(d,i,a){return d>=1&&d<=7&&a.indexOf(d)===i}).sort(function(a,b){return a-b}).slice(0,n)}
+function ordenPagos(X){X.servicios.sort(function(a,b){return a.proxDias-b.proxDias})}
+function marcarLog(X,log,id,f,si,extra){
+  for(var i=log.length-1;i>=0;i--)if(log[i].id===String(id)&&log[i].fecha===f){if(si)return;log.splice(i,1)}
+  if(si){var o={id:String(id),fecha:f,por:X.usuario.nombre};for(var k in extra)o[k]=extra[k];log.push(o)}
+}
+/** Los datos guardados pueden ser de ayer: se ajustan las cuentas de días a la fecha de hoy. */
+function pasarAHoy(d){
+  var hoy=hoyCR(); if(d.hoy===hoy)return d;
+  var otroMes=d.hoy.slice(0,7)!==hoy.slice(0,7); d.hoy=hoy;
+  d.servicios.forEach(function(s){if(otroMes)s.pagadoEsteMes=false;calcPago(s,hoy)}); ordenPagos(d); d.casa.mes=hoy.slice(0,7);
+  d.casa.mantenimiento.forEach(function(m){calcMantUi(m,hoy)}); d.casa.documentos.forEach(function(x){x.dias=x.vence?difDias(hoy,x.vence):null});
+  d.cdps.forEach(function(c){if(c.vence)c.diasParaVencer=difDias(hoy,c.vence)});
+  return d;
+}
+
+var AL_INSTANTE={
+  agregarSuper:function(p,c,id){p=p.trim();var y=this.super.some(function(i){return !i.comprado&&String(i.producto).toLowerCase()===p.toLowerCase()});if(!y)this.super.push({id:id,producto:p,cantidad:c||'',comprado:false,por:this.usuario.nombre})},
+  toggleSuper:function(id,v){this.super.forEach(function(i){if(String(i.id)===String(id))i.comprado=v})},
+  borrarSuper:function(id){quitar(this.super,id)},
+  borrarComprados:function(ids){this.super=this.super.filter(function(i){return ids.indexOf(String(i.id))<0})},
+  agregarFrecuente:function(p,e){p=p.trim();if(!this.frecuentes.some(function(f){return String(f.producto).toLowerCase()===p.toLowerCase()}))this.frecuentes.push({producto:p,emoji:e||'🛒'})},
+  borrarFrecuente:function(p){this.frecuentes=this.frecuentes.filter(function(f){return f.producto!==p})},
+
+  marcarPagado:function(id,deshacer,monto){
+    var s=uno(this.servicios,id), mes=this.hoy.slice(0,7), H=this.casa.historial;
+    s.pagadoEsteMes=!deshacer; calcPago(s,this.hoy); ordenPagos(this);
+    H[id]=(H[id]||[]).filter(function(x){return x.periodo!==mes});
+    if(!deshacer)H[id].push({periodo:mes,monto:num(monto)||s.monto,moneda:s.moneda,fecha:this.hoy,por:this.usuario.nombre});
+  },
+  saveServicio:function(d){
+    var o=poner(this.servicios,{id:d.id||d.nuevo,nombre:d.nombre,monto:num(d.monto),moneda:d.moneda,dia:Math.min(31,Math.max(1,num(d.dia)||1)),aviso:Math.max(0,num(d.aviso))||3,notas:d.notas,tipo:d.tipo});
+    o.pagadoEsteMes=!!o.pagadoEsteMes; calcPago(o,this.hoy); ordenPagos(this);
+  },
+  borrarServicio:function(id){quitar(this.servicios,id)},
+  borrarCdp:function(id){quitar(this.cdps,id)},
+
+  saveMant:function(d){
+    var uv=d.unidad==='una vez', L=this.casa.mantenimiento, a=uno(L,d.id), o={id:d.id||d.nuevo,tarea:d.tarea,unaVez:uv,unidad:d.unidad,cada:uv?1:Math.max(1,num(d.cada)||1),ultima:d.ultima||'',limite:d.limite||'',aviso:Math.max(0,num(d.aviso)),notas:d.notas};
+    if(uv&&a.unaVez)o.ultima=a.ultima; o.hecha=uv&&!!o.ultima;
+    calcMantUi(o,this.hoy); poner(L,o); L.sort(porDias);
+  },
+  hechoMant:function(id,reabrir){var L=this.casa.mantenimiento,m=uno(L,id);m.ultima=reabrir?'':this.hoy;if(m.unaVez)m.hecha=!reabrir;calcMantUi(m,this.hoy);L.sort(porDias)},
+  borrarMant:function(id){quitar(this.casa.mantenimiento,id)},
+  saveDoc:function(d){var L=this.casa.documentos;poner(L,{id:d.id||d.nuevo,nombre:d.nombre,tipo:d.tipo,vence:d.vence,aviso:Math.max(0,num(d.aviso)),notas:d.notas,dias:difDias(this.hoy,d.vence)});L.sort(porDias)},
+  borrarDoc:function(id){quitar(this.casa.documentos,id)},
+
+  marcarToma:function(id,f,si){marcarLog(this,this.nutri.log,id,f,si,{hora:f===this.hoy?horaCR():''})},
+  saveToma:function(d){
+    var N=this.nutri; poner(N.tomas,{id:d.id||d.nuevo,persona:d.persona,momento:d.momento,nombre:d.nombre.trim(),detalle:(d.detalle||'').trim(),activa:d.activa!==false,hora:d.hora||''});
+    N.tomas.sort(function(a,b){return N.momentos.indexOf(a.momento)-N.momentos.indexOf(b.momento)});
+  },
+  borrarToma:function(id){quitar(this.nutri.tomas,id)},
+  saveMenu:function(d){poner(this.nutri.menu,{id:d.id||d.nuevo,fecha:d.fecha,tiempo:d.tiempo,persona:d.persona,plato:d.plato.trim(),nota:(d.nota||'').trim(),por:this.usuario.nombre,cuenta:d.cuenta||''})},
+  borrarMenu:function(id){quitar(this.nutri.menu,id)},
+
+  marcarLimpieza:function(id,f,si){marcarLog(this,this.limpieza.log,id,f,si)},
+  saveLimpieza:function(d){
+    var a=uno(this.limpieza.tareas,d.id), n=d.cada>1?1:Math.min(7,Math.max(1,num(d.veces)||1));
+    poner(this.limpieza.tareas,{id:d.id||d.nuevo,tarea:d.tarea,emoji:d.emoji||'🧽',veces:n,cada:d.cada,quien:d.quien,dias:(a.dias||[]).slice(0,n),semana:a.semana?{lunes:a.semana.lunes,dias:a.semana.dias.slice(0,n)}:null});
+  },
+  borrarLimpieza:function(id){quitar(this.limpieza.tareas,id)},
+  planLimpieza:function(C){
+    var T=this.limpieza.tareas;
+    C.forEach(function(c){var t=uno(T,c.id);if(!t.id)return;var n=t.cada>1?1:t.veces;
+      if(c.quien!==undefined)t.quien=c.quien; if(c.dias)t.dias=diasLimp(c.dias,n);
+      if(c.semana===null)t.semana=null;else if(c.semana)t.semana={lunes:c.semana.lunes,dias:diasLimp(c.semana.dias,n)}});
+  },
+  horaLimpieza:function(h){this.limpieza.hora=h}
+};
+// Estos esperan la respuesta: el servidor calcula intereses, saldos y logros. Igual van en la cola, para respetar el orden.
+var EN_COLA={saveCdp:1,cerrarCdp:1,renovarCdp:1,registrarFondo:1,borrarFondo:1,saveBolsillo:1,borrarBolsillo:1,setTipoCambioFondo:1,saveFondoGastos:1};
+Object.keys(AL_INSTANTE).forEach(function(k){EN_COLA[k]=1});
+
+/* Lo creado sale con su ID desde aquí, y los checks dicen cómo deben quedar: así repetir el envío no cambia el resultado. */
+var PREPARAR={
+  agregarSuper:function(a){a[2]=nuevoId()},
+  toggleSuper:function(a){a[1]=!uno(D.super,a[0]).comprado},
+  borrarComprados:function(a){a[0]=D.super.filter(function(i){return i.comprado}).map(function(i){return String(i.id)})}
+};
+['saveServicio','saveCdp','saveMant','saveDoc','saveToma','saveMenu','saveLimpieza'].forEach(function(k){PREPARAR[k]=function(a){if(!a[0].id)a[0].nuevo=nuevoId()}});
+/* Lo mismo que revisa el servidor, para avisar antes de cerrar el formulario. */
+var REVISAR={
+  saveServicio:function(d){return d.nombre?'':'Falta el nombre.'},
+  saveMant:function(d){return d.tarea?'':'Falta el nombre de la tarea.'},
+  saveDoc:function(d){return !d.nombre?'Falta el nombre.':d.vence?'':'Falta la fecha de vencimiento.'},
+  saveToma:function(d){return d.nombre.trim()?'':'Falta el nombre.'},
+  saveMenu:function(d){return d.plato.trim()?'':'Escriban qué van a comer.'},
+  saveLimpieza:function(d){return d.tarea?'':'Falta el nombre de la tarea.'}
+};
 
 function ir(t){
   TAB=t;
@@ -295,12 +529,11 @@ function ir(t){
   window.scrollTo(0,0);
 }
 function fab(){ if(TAB==='pagos')formServicio(); else if(TAB==='cdps')formCdp(); else if(TAB==='casa'){if(CV==='limp'&&D.limpieza)formLimp();else elegirNuevoCasa()} else if(TAB==='fondo')formFondo('Aporte'); }
-function abrir(html){$('hoja').innerHTML=html;$('velo').classList.add('on')}
+function abrir(html){$('hoja').innerHTML=html;$('hoja').classList.remove('ocupada');$('velo').classList.add('on')}
 function cerrar(){$('velo').classList.remove('on')}
 
 /* ---------- pintar ---------- */
 function pintar(){
-  $('hola').textContent='Hola, '+D.usuario.nombre+' 👋';
   pintarPagos(); pintarCasa(); pintarLimpieza(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function'){pintarNutri();pintarAjustes()}
 }
 
@@ -486,9 +719,11 @@ function htmlHorarios(){
 }
 
 /* ---------- inicio y refresco ---------- */
-(__vuelta||Promise.resolve()).then(function(){ if(localStorage.getItem('djToken')) llamar('getAll'); else pedirLogin(); });
-setInterval(function(){ if(document.visibilityState==='visible' && D && localStorage.getItem('djToken') && !$('velo').classList.contains('on')) google.script.run.withSuccessHandler(function(d){D=d;pintar()}).getAll(); },30000);
-document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && D && localStorage.getItem('djToken')) google.script.run.withSuccessHandler(function(d){D=d;pintar()}).getAll(); });
+function arrancar(){(__vuelta||Promise.resolve()).then(function(){ if(localStorage.getItem('djToken')){abrirGuardado();llamar('getAll')} else {localStorage.removeItem('djDatos');pedirLogin()} })}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arrancar);else arrancar();
+setInterval(function(){ if(document.visibilityState==='visible' && S && localStorage.getItem('djToken') && !$('velo').classList.contains('on')) refrescar(); },30000);
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && S && localStorage.getItem('djToken')) refrescar(); });
+window.addEventListener('online',function(){ if(S && localStorage.getItem('djToken')) refrescar(); });
 </script>
 <style>
   .barra{height:8px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden;margin-top:8px}
@@ -950,7 +1185,7 @@ function guardarGastosFondo(){llamar('saveFondoGastos',leerGastos(),function(){c
 
 <script>
 /* ---------- 🥗 Nutrición (todo el contenido llega del Sheet después de iniciar sesión) ---------- */
-var NV='hoy', NP=null, NDIA=null, NSEM=0, NOPEN={}, NPEND={};
+var NV='hoy', NP=null, NDIA=null, NSEM=0, NOPEN={};
 var DIAS_C=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'], DIAS_L=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 var TIEMPO_EMOJI={'Almuerzo':'🍽️','Merienda':'🍎','Cena':'🌙'};
 function aFecha(s){var p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
@@ -980,11 +1215,7 @@ function selPersona(N){
 }
 
 /* ---------- ✅ Hoy ---------- */
-function regToma(id,f){
-  var k=id+'|'+f, r=D.nutri.log.filter(function(x){return x.id===id&&x.fecha===f})[0];
-  if(k in NPEND) return NPEND[k]?(r||{hora:''}):null;
-  return r||null;
-}
+function regToma(id,f){return D.nutri.log.filter(function(x){return x.id===id&&x.fecha===f})[0]||null}
 function htmlHoy(N){
   var T=N.tomas.filter(function(t){return t.persona===NP&&t.activa}), h='';
   function cuenta(f){return T.filter(function(t){return regToma(t.id,f)}).length}
@@ -1021,13 +1252,7 @@ function htmlHoy(N){
     :'<div class="s">No hay nada planeado.</div>')+'<div class="acciones"><button class="btn sec chico" onclick="NSEM=0;NSUB=\'semana\';nver(\'menu\')">Ver la semana</button></div></div>';
   return h;
 }
-function tocarToma(id){
-  var f=NDIA, k=id+'|'+f, nuevo=!regToma(id,f), tk={};
-  NPEND[k]=nuevo; (tocarToma.t=tocarToma.t||{})[k]=tk; pintarNutri();
-  function fin(log){ if(tocarToma.t[k]!==tk)return; delete NPEND[k]; if(log)D.nutri.log=log; pintarNutri(); }
-  google.script.run.withSuccessHandler(function(r){fin(r.log)})
-    .withFailureHandler(function(e){fin();toast('⚠️ No se guardó: '+(e&&e.message?e.message:e))}).marcarToma(id,f,nuevo);
-}
+function tocarToma(id){llamar('marcarToma',id,NDIA,!regToma(id,NDIA))}
 function activarToma(id){
   var t=D.nutri.tomas.filter(function(x){return x.id===id})[0];
   llamar('saveToma',{id:t.id,persona:t.persona,momento:t.momento,nombre:t.nombre,detalle:t.detalle,hora:t.hora,activa:true},function(){toast('✅ Agregado al checklist')});
@@ -1281,7 +1506,7 @@ if(D){pintarNutri();pintarAjustes()}
 </style>
 <script>
 /* ---------- 🧹 Limpieza de la semana (lunes a domingo; días 1 a 7) ---------- */
-var CV='limp', LPEND={}, LTK={}, LSEL=null, LQ='';
+var CV='limp', LSEL=null, LQ='';
 var LD_C=['','Lun','Mar','Mié','Jue','Vie','Sáb','Dom'], LD_L=['','lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 function ldow(f){return aFecha(f).getDay()||7}
 function llunes(){return masDias(D.hoy,1-ldow(D.hoy))}
@@ -1291,12 +1516,7 @@ function lfrec(t){return t.cada===4?'1 vez al mes':t.cada===2?'Cada 15 días':t.
 function ltarea(id){return D.limpieza.tareas.filter(function(t){return t.id===id})[0]}
 /** Días planeados para esta semana: el cambio de la semana si existe, si no los de siempre. */
 function lplan(t){return (t.semana&&t.semana.lunes===llunes()?t.semana.dias:t.dias).slice(0,lveces(t))}
-/** Registros de una tarea, con lo recién tocado aunque el servidor no haya contestado. */
-function lregs(id){
-  var L=D.limpieza.log.filter(function(x){return x.id===id&&LPEND[id+'|'+x.fecha]!==false});
-  Object.keys(LPEND).forEach(function(k){var p=k.split('|');if(p[0]===id&&LPEND[k]&&!L.some(function(x){return x.fecha===p[1]}))L.push({id:id,fecha:p[1],por:D.usuario.nombre})});
-  return L.sort(function(a,b){return a.fecha.localeCompare(b.fecha)});
-}
+function lregs(id){return D.limpieza.log.filter(function(x){return x.id===id}).sort(function(a,b){return a.fecha.localeCompare(b.fecha)})}
 /** Estado de la semana: hechas, y una entrada por cada vez que falta (día 1-7, o 0 si no tiene día). */
 function lestado(t){
   var lun=llunes(), dom=masDias(lun,6), R=lregs(t.id), H=R.filter(function(x){return x.fecha>=lun}), ant=R.filter(function(x){return x.fecha<lun}).pop();
@@ -1372,13 +1592,9 @@ function pintarLimpieza(){
 }
 
 function tocarLimp(id,f,nuevo){
-  var k=id+'|'+f, tk={};
   if(nuevo&&lregs(id).some(function(x){return x.fecha===f})) return toast('Ya está marcada ese día');
-  LPEND[k]=nuevo; LTK[k]=tk; pintarLimpieza();
+  llamar('marcarLimpieza',id,f,nuevo);
   if(nuevo)toast('✅ '+ltarea(id).tarea);
-  function fin(log){ if(LTK[k]!==tk)return; delete LPEND[k]; if(log)D.limpieza.log=log; pintarLimpieza(); }
-  google.script.run.withSuccessHandler(function(r){fin(r.log)})
-    .withFailureHandler(function(e){fin();toast('⚠️ No se guardó: '+(e&&e.message?e.message:e))}).marcarLimpieza(id,f,nuevo);
 }
 
 /* Acomodar una tarea en sus días */
