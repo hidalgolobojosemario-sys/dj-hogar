@@ -1883,11 +1883,15 @@ re2js/build/index.js:
 <div class="cargando" id="cargando"></div>
 <header>
   <div><h1>🛠️ DJ Hogar</h1><div class="hola" id="hola">Cargando…</div></div>
+  <button class="ajus" data-tab="ajustes" aria-label="Ajustes" onclick="ir('ajustes')">⚙️</button>
 </header>
 
 <main>
+  <!-- ☀️ HOY -->
+  <section class="tab on" id="tab-hoy"><div id="hoy-cuerpo"></div></section>
+
   <!-- 💡 SERVICIOS -->
-  <section class="tab on" id="tab-pagos">
+  <section class="tab" id="tab-pagos">
     <div class="resumen" id="pagos-resumen"></div>
     <h2>💡 Servicios y pagos fijos</h2>
     <div id="pagos-lista"></div>
@@ -1958,16 +1962,16 @@ re2js/build/index.js:
   </section>
 </main>
 
-<button class="fab" id="fab" onclick="fab()">＋</button>
+<button class="fab" id="fab" style="display:none" onclick="fab()">＋</button>
 
 <nav>
-  <button class="on" data-tab="pagos" onclick="ir('pagos')"><span class="i">💡</span>Pagos</button>
+  <button class="on" data-tab="hoy" onclick="ir('hoy')"><span class="i">☀️</span>Hoy</button>
+  <button data-tab="pagos" onclick="ir('pagos')"><span class="i">💡</span>Pagos</button>
   <button data-tab="casa" onclick="ir('casa')"><span class="i">🧰</span>Casa</button>
   <button data-tab="cdps" onclick="ir('cdps')"><span class="i">🏦</span>CDPs</button>
   <button data-tab="fondo" onclick="ir('fondo')"><span class="i">🛟</span>Fondo</button>
   <button data-tab="nutri" onclick="ir('nutri')"><span class="i">🥗</span>Nutrición</button>
   <button data-tab="super" onclick="ir('super')"><span class="i">🛒</span>Súper</button>
-  <button data-tab="ajustes" onclick="ir('ajustes')"><span class="i">⚙️</span>Ajustes</button>
 </nav>
 
 <div class="velo" id="velo" onclick="if(event.target===this)cerrar()"><div class="hoja" id="hoja"></div></div>
@@ -1975,7 +1979,7 @@ re2js/build/index.js:
 <div id="sinred" onclick="verCola()"></div>
 
 <script>
-var D = null, TAB = 'pagos', editFrec = false;
+var D = null, TAB = 'hoy', editFrec = false;
 
 /* ---------- utilidades ---------- */
 function $(id){return document.getElementById(id)}
@@ -2232,8 +2236,8 @@ var REVISAR={
 function ir(t){
   TAB=t;
   document.querySelectorAll('.tab').forEach(function(s){s.classList.toggle('on',s.id==='tab-'+t)});
-  document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t)});
-  $('fab').style.display=t==='super'||t==='nutri'||t==='ajustes'?'none':'block';
+  document.querySelectorAll('nav button,header button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t)});
+  $('fab').style.display=t==='hoy'||t==='super'||t==='nutri'||t==='ajustes'?'none':'block';
   window.scrollTo(0,0);
 }
 function fab(){ if(TAB==='pagos')formServicio(); else if(TAB==='cdps')formCdp(); else if(TAB==='casa'){if(CV==='limp'&&D.limpieza)formLimp();else elegirNuevoCasa()} else if(TAB==='fondo')formFondo('Aporte'); }
@@ -2242,7 +2246,7 @@ function cerrar(){$('velo').classList.remove('on')}
 
 /* ---------- pintar ---------- */
 function pintar(){
-  pintarPagos(); pintarCasa(); pintarLimpieza(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function'){pintarNutri();pintarAjustes()}
+  if(typeof pintarHoy==='function')pintarHoy(); pintarPagos(); pintarCasa(); pintarLimpieza(); pintarCdps(); pintarSuper(); if(typeof pintarFondo==='function')pintarFondo(); if(typeof pintarNutri==='function'){pintarNutri();pintarAjustes()}
 }
 
 function estadoPago(s){
@@ -3415,6 +3419,122 @@ function guardarLimp(id){
 }
 </script>
 
+<style>
+  header button.ajus{font-size:22px;min-width:44px;min-height:44px;border-radius:12px} header button.ajus.on{background:rgba(255,255,255,.18)}
+  .hgrupo{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:15px;font-weight:700;color:var(--verde-osc);margin:16px 0 6px}
+  .hgrupo.tarde{color:var(--rojo)} .hgrupo button{border:0;background:transparent;color:var(--verde);font-size:14px;font-weight:600;padding:6px 0}
+  .hcard{padding:2px 14px} .hcard .item{padding:11px 0} .hcard .item .grow{min-height:26px}
+  .hcard .check{border-color:var(--verde)} .hcard .check.va{border:0;background:var(--verde-claro);color:var(--verde-osc);font-size:18px}
+  .hcard .der{font-size:13px;font-weight:600;color:var(--gris);white-space:nowrap} .hcard .der.ya{color:var(--ambar)}
+</style>
+<script>
+/* ---------- ☀️ Hoy: lo pendiente de todas las secciones en un solo lugar ----------
+   No guarda nada propio: lee lo mismo que cada sección y marca con las mismas acciones. */
+var HQ='mio', HHECHO=false;
+
+function hdias(n){return n===1?'1 día':n+' días'}
+function hcuando(d){return d===0?'hoy':d===1?'mañana':d<=6?'el '+LD_L[ldow(masDias(D.hoy,d))]:'el '+fechaCorta(masDias(D.hoy,d))}
+
+/** Junta todo. Cada renglón: g (grupo), t (texto), s (detalle), der (a la derecha), hacer (al marcar), ver (al tocar), icono si marcarlo abre un formulario. */
+function hoyDatos(){
+  var G={tarde:[],hoy:[],lista:[],pronto:[],hecho:[]}, mio=HQ==='mio', yo=D.usuario.nombre, hoy=D.hoy;
+  function esMio(q){return !mio||!q||q===yo}
+  function pon(g,o){G[g].push(o)}
+  function porDia(d){return d<0?'tarde':d===0?'hoy':'pronto'}
+
+  D.servicios.forEach(function(s){
+    var pago=histDe(s.id).filter(function(x){return x.periodo===hoy.slice(0,7)})[0], ver="hver('pagos')";
+    if(s.pagadoEsteMes&&pago&&pago.fecha===hoy)pon('hecho',{t:s.nombre,s:'Pago'+(pago.por?' · '+pago.por:''),ver:ver});
+    // Lo ya pagado este mes no vuelve a salir hasta que empiece el otro: marcarlo antes contaría para el mes equivocado.
+    if(s.pagadoEsteMes||s.proxDias>s.aviso)return;
+    pon(porDia(s.proxDias),{d:s.proxDias,t:s.nombre,s:s.proxDias<0?'Pago · venció hace '+hdias(-s.proxDias):s.proxDias?'Pago · '+hcuando(s.proxDias):'Pago',der:money(s.monto,s.moneda),hacer:"formPago('"+s.id+"')",icono:'›',ver:"formPago('"+s.id+"')"});
+  });
+
+  if(D.casa){
+    D.casa.mantenimiento.forEach(function(m){
+      var ver="formMant('"+m.id+"')";
+      if(m.ultima===hoy)pon('hecho',{t:m.tarea,s:'Casa',ver:ver,quitar:m.unaVez?"llamar('hechoMant','"+m.id+"',true)":''});
+      if(m.hecha||m.dias===null||(!m.unaVez&&!m.ultima)||m.dias>m.aviso||m.ultima===hoy)return;
+      pon(porDia(m.dias),{d:m.dias,t:m.tarea,s:'Casa'+(m.dias<0?' · era para el '+fechaCorta(m.unaVez?m.limite:m.proxima):m.dias?' · '+hcuando(m.dias):''),
+        // En las que se repiten, marcarla borra la fecha anterior: se pregunta antes.
+        hacer:m.unaVez?"hmant('"+m.id+"')":"confirmar('¿Ya la hicieron? La próxima se cuenta desde hoy.',function(){hmant('"+m.id+"')})",ver:ver});
+    });
+    D.casa.documentos.forEach(function(x){
+      if(x.dias===null||x.dias>x.aviso)return;
+      var f="formDoc('"+x.id+"',null,true)";
+      pon(porDia(x.dias),{d:x.dias,t:x.nombre,s:'Documento · '+(x.dias<0?'venció hace '+hdias(-x.dias):'vence '+hcuando(x.dias)),hacer:f,icono:'›',ver:f});
+    });
+  }
+
+  D.cdps.forEach(function(c){
+    var d=c.diasParaVencer; if(c.estado!=='Activo'||d==null||d>15)return;
+    pon(porDia(d),{d:d,t:'CDP de '+c.banco,s:(d<0?'Venció hace '+hdias(-d):'Vence '+hcuando(d))+(c.titular?' · '+c.titular:''),der:money(c.monto,c.moneda),hacer:"hver('cdps')",icono:'›',ver:"hver('cdps')"});
+  });
+
+  var sinDia=0;
+  if(D.limpieza)D.limpieza.tareas.forEach(function(t){
+    if(!esMio(t.quien))return;
+    var e=lestado(t), wd=ldow(hoy), ya=false, ver="formDias('"+t.id+"')", quien=t.quien&&!mio?' · '+t.quien:'';
+    e.hechas.forEach(function(x){if(x.fecha===hoy){ya=true;pon('hecho',{t:t.emoji+' '+t.tarea,s:'Limpieza'+(x.por?' · '+x.por:''),ver:ver,quitar:"llamar('marcarLimpieza','"+t.id+"',D.hoy,false)"})}});
+    e.faltan.forEach(function(d){
+      if(!d)return sinDia++;
+      if(d>wd||ya)return; ya=true; // un solo renglón por tarea: marcarla dos veces el mismo día no cuenta doble
+      pon(d<wd?'tarde':'hoy',{d:d-wd,t:t.emoji+' '+t.tarea,s:'Limpieza'+(d<wd?' · era para el '+LD_L[d]:'')+quien,hacer:"tocarLimp('"+t.id+"',D.hoy,true)",ver:ver});
+    });
+  });
+
+  var N=D.nutri, ahora=horaCR();
+  if(N)N.tomas.forEach(function(t){
+    if(!t.activa||!esMio(t.persona))return;
+    var r=regToma(t.id,hoy), quien=mio?'':' · '+t.persona, ver="hver('nutri','"+t.persona+"')", f="llamar('marcarToma','"+t.id+"',D.hoy,";
+    if(r)pon('hecho',{t:t.nombre,s:'Checklist'+quien,ver:ver,quitar:f+'false)'});
+    else pon('lista',{t:t.nombre,s:t.momento+quien,der:t.hora?hora12(t.hora):'',ya:t.hora&&t.hora<ahora,hacer:f+'true)',ver:ver});
+  });
+
+  ['tarde','hoy','pronto'].forEach(function(k){G[k].sort(function(a,b){return a.d-b.d})});
+  G.sinDia=sinDia;
+  G.menu=N?N.menu.filter(function(m){return m.fecha===hoy&&(m.persona==='Ambos'||esMio(m.persona))}):[];
+  G.super=D.super.filter(function(i){return !i.comprado}).length;
+  return G;
+}
+
+function hver(t,p){
+  if(t==='nutri'){NV='hoy';NDIA=D.hoy;if(p)NP=p;pintarNutri()}
+  if(t==='menu'){t='nutri';NV='menu';NSEM=0;NSUB='semana';pintarNutri()}
+  if(t==='limp'){t='casa';CV='limp';pintarLimpieza()}
+  ir(t);
+}
+function hmant(id){llamar('hechoMant',id,false,function(){toast('✅ Completado')})}
+
+function pintarHoy(){
+  if(!D||!$('hoy-cuerpo'))return;
+  var G=hoyDatos(), faltan=G.tarde.length+G.hoy.length+G.lista.length, hechos=G.hecho.length, total=faltan+hechos, d=aFecha(D.hoy);
+  function fila(o,hecho){
+    var ac=hecho?o.quitar:o.hacer;
+    return '<div class="item'+(hecho?' hecho':'')+'"><div class="check'+(o.icono&&!hecho?' va':'')+'" role="button" aria-label="'+(hecho?'Desmarcar ':'Marcar ')+esc(o.t)+'" onclick="'+(ac||o.ver)+'">'+(hecho?'✓':o.icono||'')+'</div>'+
+      '<div class="grow" onclick="'+o.ver+'"><div class="nom">'+esc(o.t)+'</div>'+(o.s?'<div class="s">'+esc(o.s)+'</div>':'')+'</div>'+(o.der?'<div class="der'+(o.ya?' ya':'')+'">'+esc(o.der)+'</div>':'')+'</div>';
+  }
+  function grupo(L,tit,cls,extra){return L.length?'<div class="hgrupo '+(cls||'')+'"><span>'+tit+'</span>'+(extra||'')+'</div><div class="card hcard">'+L.map(function(o){return fila(o)}).join('')+'</div>':''}
+  function enlace(txt,f){return '<button type="button" onclick="'+f+'">'+txt+'</button>'}
+
+  var h='<div class="resumen"><div class="card full"><div class="k">'+DIAS_L[d.getDay()]+' '+fechaCorta(D.hoy)+'</div><div class="v">'+(faltan?faltan+(faltan===1?' pendiente':' pendientes'):'¡Todo listo por hoy! 🎉')+'</div>'+
+    (total?'<div class="barra"><i style="width:'+Math.round(hechos*100/total)+'%"></i></div>':'')+'</div></div>';
+  h+='<div class="seg nseg">'+[['mio','👤 Lo mío'],['todo','👥 Los dos']].map(function(x){return '<button type="button" class="'+(HQ===x[0]?'on':'')+'" onclick="HQ=\''+x[0]+'\';pintarHoy()">'+x[1]+'</button>'}).join('')+'</div>';
+  h+=grupo(G.tarde,'⏰ Atrasado','tarde')+grupo(G.hoy,'☀️ Para hoy')+grupo(G.lista,'🥗 Checklist de hoy');
+
+  if(G.menu.length)h+='<div class="hgrupo"><span>🍽️ Menú de hoy</span>'+enlace('Ver la semana',"hver('menu')")+'</div><div class="card" style="padding-top:5px;padding-bottom:5px">'+D.nutri.tiempos.map(function(t){
+    var L=G.menu.filter(function(m){return m.tiempo===t}); return L.length?'<div class="mt"'+(t===D.nutri.tiempos.filter(function(x){return G.menu.some(function(m){return m.tiempo===x})})[0]?' style="border-top:0"':'')+'><div class="k">'+TIEMPO_EMOJI[t]+' '+t+'</div><div>'+L.map(function(m){return platoHtml(m,false)}).join('')+'</div></div>':''}).join('')+'</div>';
+
+  h+=grupo(G.pronto,'📆 Se acerca');
+  var otros=[];
+  if(G.super)otros.push(['🛒 Lista del súper',G.super+(G.super===1?' producto':' productos'),"hver('super')"]);
+  if(G.sinDia)otros.push(['🧹 Limpieza sin día',G.sinDia+(G.sinDia===1?' tarea':' tareas'),"hver('limp')"]);
+  if(otros.length)h+='<div class="hgrupo"><span>Además</span></div><div class="card hcard">'+otros.map(function(x){return '<div class="item" role="button" onclick="'+x[2]+'"><div class="grow nom">'+x[0]+'</div><div class="der">'+x[1]+' ›</div></div>'}).join('')+'</div>';
+  if(hechos)h+='<div class="hgrupo"><span>✅ Hecho hoy ('+hechos+')</span>'+enlace(HHECHO?'Ocultar':'Ver','HHECHO=!HHECHO;pintarHoy()')+'</div>'+(HHECHO?'<div class="card hcard">'+G.hecho.map(function(o){return fila(o,true)}).join('')+'</div>':'');
+  $('hoy-cuerpo').innerHTML=h;
+}
+</script>
+
 <script>
 /* ---------- 🔔 Notificaciones (solo en la página de GitHub; el link viejo de Apps Script no las permite) ---------- */
 var PUSH={reg:null,sub:null,listo:false};
@@ -3422,7 +3542,7 @@ var PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification
 var ES_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 function b64uBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(b,function(c){return c.charCodeAt(0)})}
 function pushDatos(s){var j=s.toJSON();return {endpoint:s.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,equipo:ES_IOS?'iPhone':/Android/.test(navigator.userAgent)?'Android':'Computadora'}}
-function abrirTab(t){if(t==='limp'){cerrar();CV='limp';ir('casa');if(D)pintar();return}if(['pagos','casa','cdps','fondo','nutri','super'].indexOf(t)<0)return;cerrar();if(t==='nutri'){NV='hoy';NP=null;NDIA=null}if(t==='casa')CV='mant';ir(t);if(D)pintar()}
+function abrirTab(t){if(t==='limp'){cerrar();CV='limp';ir('casa');if(D)pintar();return}if(['hoy','pagos','casa','cdps','fondo','nutri','super'].indexOf(t)<0)return;cerrar();if(t==='nutri'){NV='hoy';NP=null;NDIA=null}if(t==='casa')CV='mant';ir(t);if(D)pintar()}
 if(location.hash.length>1&&location.hash.indexOf('=')<0){abrirTab(location.hash.slice(1));history.replaceState(null,'',location.pathname)}
 if(PUSH_OK){
   navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.tab)abrirTab(e.data.tab)});
