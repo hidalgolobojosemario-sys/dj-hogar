@@ -3812,7 +3812,7 @@ function jropero(k){
   if(k==='vikingo'||R.tiene.indexOf(k)>=0){JV.ver='';llamar('vestir',s,R.puesto[s]===k?'':k)}else JV.ver=JV.ver===k?'':k;
   formVestidor(1);
 }
-function jabrir(k){JV.ver='';llamar('abrirAccesorio',k);formVestidor(1);toast('🎉 '+JROPA[k].n+', ¡estrenado!')}
+function jabrir(k){JV.ver='';llamar('abrirAccesorio',k);formVestidor(1);toast('🎉 '+JROPA[k].n+': ¡a estrenar!')}
 function jpersonaje(q){var o={};o[D.usuario.nombre]=q;llamar('saveJuego',{personajes:o});formVestidor(1)}
 
 /* ---------- 💌 ánimos ---------- */
