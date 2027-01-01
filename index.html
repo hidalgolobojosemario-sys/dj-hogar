@@ -1994,6 +1994,8 @@ var D = null, TAB = 'hoy', editFrec = false;
 /* ---------- utilidades ---------- */
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+/** El animal de cada quien, para mostrar de quién es algo. No cambia con el personaje del juego. */
+function bicho(p){return {Jose:'🐺',Dani:'🦒'}[p]||'❔'}
 function money(n,m){n=Number(n)||0;var d=m==='$'?2:0;return m+n.toLocaleString('es-CR',{minimumFractionDigits:d,maximumFractionDigits:d})}
 var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 function fecha(s){if(!s)return'';var p=String(s).split('-');return Number(p[2])+' '+MESES[Number(p[1])-1]+' '+p[0]}
@@ -2313,7 +2315,7 @@ function pintarCdps(){
   var T={'₡':{m:0,n:0,pond:0},'$':{m:0,n:0,pond:0}};
   act.forEach(function(c){var t=T[c.moneda];t.m+=c.monto;t.n+=c.neto;t.pond+=c.monto*c.tasaNeta;var k=c.titular||'Sin titular';(t.tit=t.tit||{})[k]=(t.tit[k]||0)+c.monto});
   function box(m){var t=T[m];return '<div class="card"><div class="k">Invertido en '+(m==='₡'?'colones':'dólares')+'</div><div class="v">'+money(t.m,m)+'</div>'+
-    (t.tit?'<div class="s2">'+Object.keys(t.tit).map(function(k){return '👤 '+esc(k)+': '+money(t.tit[k],m)}).join('<br>')+'</div>':'')+
+    (t.tit?'<div class="s2">'+Object.keys(t.tit).map(function(k){return bicho(k)+' '+esc(k)+': '+money(t.tit[k],m)}).join('<br>')+'</div>':'')+
     '<div class="s2">Intereses netos: '+money(t.n,m)+(t.m?'<br>Tasa neta prom.: '+(t.pond/t.m).toFixed(2)+'%':'')+'</div></div>'}
   $('cdps-resumen').innerHTML=box('₡')+box('$');
 
@@ -2345,7 +2347,7 @@ function tarjetaCdp(c){
   else if(c.diasParaVencer<=3)pill='<span class="pill rojo">Vence en '+c.diasParaVencer+' d</span>';
   else if(c.diasParaVencer<=15)pill='<span class="pill ambar">Vence en '+c.diasParaVencer+' d</span>';
   else pill='<span class="pill">Vence '+fecha(c.vence)+'</span>';
-  return '<div class="card"><div class="row"><div class="grow"><div class="t">'+esc(c.banco)+(c.titular?' <span class="pill gris">👤 '+esc(c.titular)+'</span>':'')+'</div>'+
+  return '<div class="card"><div class="row"><div class="grow"><div class="t">'+esc(c.banco)+(c.titular?' <span class="pill gris">'+bicho(c.titular)+' '+esc(c.titular)+'</span>':'')+'</div>'+
     '<div class="s">'+c.tasa+'% anual · '+c.plazo+' días · '+fecha(c.inicio)+' → '+fecha(c.vence)+'</div>'+
     '<div style="margin-top:6px">'+pill+'</div></div><div class="monto">'+money(c.monto,c.moneda)+'</div></div>'+
     '<div class="det"><span>Intereses brutos</span><span class="r">'+money(c.bruto,c.moneda)+'</span>'+
@@ -2419,7 +2421,7 @@ function formCdp(id){
   var tits=['Jose','Dani'];
   abrir('<h3>'+(id?'Editar CDP':'🏦 Nuevo CDP')+'</h3>'+
     '<label>Banco o entidad</label><input id="c-b" value="'+esc(c.banco)+'" placeholder="BN, BCR, BAC, Popular…">'+
-    '<label>¿De quién es?</label><div class="seg" id="c-w">'+tits.map(function(x){return '<button type="button" class="'+(c.titular===x?'on':'')+'" onclick="setSeg(this)">'+'👤 '+x+'</button>'}).join('')+'</div>'+
+    '<label>¿De quién es?</label><div class="seg" id="c-w">'+tits.map(function(x){return '<button type="button" class="'+(c.titular===x?'on':'')+'" onclick="setSeg(this)">'+bicho(x)+' '+x+'</button>'}).join('')+'</div>'+
     '<label>Moneda</label>'+seg('c-m',c.moneda)+
     '<div class="dos"><div><label>Monto</label><input id="c-a" inputmode="decimal" value="'+esc(c.monto)+'"></div>'+
     '<div><label>Tasa anual (%)</label><input id="c-t" inputmode="decimal" value="'+esc(c.tasa)+'"></div></div>'+
@@ -2469,14 +2471,14 @@ function pintarAjustes(){
     '<div class="acciones"><button class="btn sec chico" onclick="llamar(\'activarAvisos\',function(){toast(\'✉️ Avisos activados\')})">'+(a.activadosPor?'Reactivar avisos':'Activar avisos')+'</button>'+
     '<button class="btn sec chico" onclick="llamar(\'correoPrueba\',function(){toast(\'Correo de prueba enviado\')})">Enviar correo de prueba</button></div></div>'+
     htmlHorarios()+(typeof htmlAvisoLimp==='function'?htmlAvisoLimp():'')+
-    '<div class="card"><div class="t">👤 '+esc(D.usuario.nombre)+'</div><div class="s">'+esc(D.usuario.email)+'</div><div class="acciones"><button class="btn sec chico" onclick="cerrarSesion()">Cerrar sesión</button></div></div>'+'<div class="s" style="text-align:center">Los datos viven en Firebase. Cada mañana se guarda un respaldo en Google Sheets.</div>';
+    '<div class="card"><div class="t">'+bicho(D.usuario.nombre)+' '+esc(D.usuario.nombre)+'</div><div class="s">'+esc(D.usuario.email)+'</div><div class="acciones"><button class="btn sec chico" onclick="cerrarSesion()">Cerrar sesión</button></div></div>'+'<div class="s" style="text-align:center">Los datos viven en Firebase. Cada mañana se guarda un respaldo en Google Sheets.</div>';
 }
 /** Horas de los recordatorios del checklist, por persona. Al tocar una se edita. */
 function htmlHorarios(){
   var N=D.nutri; if(!N)return '';
   return '<div class="card"><div class="t">⏰ Horas de los recordatorios</div><div class="s">Toquen uno para cambiarle la hora. Sin hora, queda en el checklist pero no avisa.</div>'+
     N.personas.map(function(p){
-      return '<label>👤 '+esc(p)+'</label>'+(N.tomas.filter(function(t){return t.persona===p&&t.activa}).map(function(t){
+      return '<label>'+bicho(p)+' '+esc(p)+'</label>'+(N.tomas.filter(function(t){return t.persona===p&&t.activa}).map(function(t){
         return '<div class="hfila" onclick="formToma(\''+t.id+'\')"><span>'+esc(t.nombre)+'<br><span class="s">'+esc(t.momento)+'</span></span><span class="pill'+(t.hora?'':' gris')+'" style="align-self:center;white-space:nowrap">'+(t.hora?hora12(t.hora):'Sin aviso')+'</span></div>'}).join('')||'<div class="s">Nada en el checklist.</div>');
     }).join('')+'</div>';
 }
@@ -2762,7 +2764,7 @@ function pintarFondo(){
   // 👛 Bolsillos
   $('fondo-bolsillos').innerHTML=(F.bolsillos.length?F.bolsillos.map(function(b){
     return '<div class="card"><div class="row"><div class="grow" onclick="formBolsillo(\''+b.id+'\')"><div class="t">'+(LUGAR_EMOJI[b.lugar]||'📦')+' '+esc(b.nombre)+'</div>'+
-      '<div class="s">'+esc(b.lugar)+(b.detalle?' · '+esc(b.detalle):'')+'</div>'+(b.titular?'<div style="margin-top:4px"><span class="pill gris">👤 '+esc(b.titular)+'</span></div>':'')+'</div>'+
+      '<div class="s">'+esc(b.lugar)+(b.detalle?' · '+esc(b.detalle):'')+'</div>'+(b.titular?'<div style="margin-top:4px"><span class="pill gris">'+bicho(b.titular)+' '+esc(b.titular)+'</span></div>':'')+'</div>'+
       '<div style="text-align:right"><div class="monto">'+money(b.saldo,b.moneda)+'</div>'+(b.moneda==='₡'?'<div class="s">≈ '+money(b.saldo/F.tc,'$')+'</div>':'')+'</div></div>'+
       '<div class="acciones"><button class="btn chico" onclick="formFondo(\'Aporte\',\''+b.id+'\')">➕ Aporte</button>'+
       '<button class="btn sec chico" onclick="formFondo(\'Retiro\',\''+b.id+'\')">➖ Retiro</button>'+
@@ -2800,7 +2802,7 @@ function formBolsillo(id){
   var b=id?bolsillo(id):{moneda:'$',lugar:'Cuenta de ahorro',titular:(D.usuario.nombre==='Jose'||D.usuario.nombre==='Dani')?D.usuario.nombre:''};
   abrir('<h3>👛 '+(id?'Editar bolsillo':'Nuevo bolsillo')+'</h3>'+
     '<label>Nombre</label><input id="b-n" placeholder="Ej: Ahorro emergencia colones" value="'+esc(b.nombre||'')+'">'+
-    '<label>¿De quién es?</label><div class="seg" id="b-w">'+['Jose','Dani'].map(function(x){return '<button type="button" class="'+(b.titular===x?'on':'')+'" onclick="setSeg(this)">👤 '+x+'</button>'}).join('')+'</div>'+
+    '<label>¿De quién es?</label><div class="seg" id="b-w">'+['Jose','Dani'].map(function(x){return '<button type="button" class="'+(b.titular===x?'on':'')+'" onclick="setSeg(this)">'+bicho(x)+' '+x+'</button>'}).join('')+'</div>'+
     '<label>Moneda</label><div class="seg" id="b-m"><button type="button" class="'+(b.moneda==='₡'?'on':'')+'" onclick="setSeg(this)">₡ Colones</button><button type="button" class="'+(b.moneda==='$'?'on':'')+'" onclick="setSeg(this)">$ Dólares</button></div>'+
     '<label>¿Dónde está?</label><div class="chips" id="b-l">'+D.fondo.lugares.map(function(l){return '<button type="button" data-l="'+l+'" class="chip'+(l===b.lugar?' on':'')+'" onclick="[].forEach.call(this.parentNode.children,function(x){x.classList.remove(\'on\')});this.classList.add(\'on\')">'+LUGAR_EMOJI[l]+' '+l+'</button>'}).join('')+'</div>'+
     '<label>Detalle (banco, número de sobre…)</label><input id="b-d" placeholder="Ej: BAC, vence 15 ene" value="'+esc(b.detalle||'')+'">'+
@@ -2975,7 +2977,7 @@ function pintarNutri(){
   $('nutri-cuerpo').innerHTML=NV==='menu'?htmlMenu(N):selPersona(N)+(NV==='plan'?htmlPlan(N):htmlHoy(N));
 }
 function selPersona(N){
-  return '<div class="seg nseg">'+N.personas.map(function(p){return '<button type="button" class="'+(p===NP?'on':'')+'" onclick="npersona(\''+p+'\')">👤 '+p+'</button>'}).join('')+'</div>';
+  return '<div class="seg nseg">'+N.personas.map(function(p){return '<button type="button" class="'+(p===NP?'on':'')+'" onclick="npersona(\''+p+'\')">'+bicho(p)+' '+p+'</button>'}).join('')+'</div>';
 }
 
 /* ---------- ✅ Hoy ---------- */
@@ -3026,7 +3028,7 @@ function formToma(id){
   if(id&&uno(D.nutri.tomas,id).habito)return formHabito(id);
   var N=D.nutri, t=id?N.tomas.filter(function(x){return x.id===id})[0]:{persona:NP,momento:'Mañana',nombre:'',detalle:'',hora:'',activa:true};
   abrir('<h3>'+(id?'Editar':'✅ Agregar al checklist')+'</h3>'+
-    '<label>¿De quién es?</label><div class="seg" id="n-p">'+N.personas.map(function(p){return '<button type="button" class="'+(p===t.persona?'on':'')+'" onclick="setSeg(this)">👤 '+p+'</button>'}).join('')+'</div>'+
+    '<label>¿De quién es?</label><div class="seg" id="n-p">'+N.personas.map(function(p){return '<button type="button" class="'+(p===t.persona?'on':'')+'" onclick="setSeg(this)">'+bicho(p)+' '+p+'</button>'}).join('')+'</div>'+
     '<label>¿Qué es?</label><input id="n-n" value="'+esc(t.nombre)+'">'+
     '<label>¿Cuándo?</label><select id="n-m">'+N.momentos.map(function(m){return '<option'+(m===t.momento?' selected':'')+'>'+m+'</option>'}).join('')+'</select>'+
     '<label>Hora (opcional)</label><input id="n-h" type="time" value="'+esc(t.hora)+'">'+
@@ -3045,7 +3047,7 @@ function guardarToma(id,activa){
 
 /* ---------- 📅 Menú de la semana ---------- */
 function platoHtml(m,editable){
-  return '<div class="mplato"'+(editable?' onclick="formMenu(\''+m.id+'\')"':'')+'>'+(m.persona!=='Ambos'?'<span class="pill gris">👤 '+esc(m.persona)+'</span> ':'')+dibujo(m.plato)+' '+esc(m.plato)+(m.nota?'<div class="s">'+nfmt(m.nota).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
+  return '<div class="mplato"'+(editable?' onclick="formMenu(\''+m.id+'\')"':'')+'>'+(m.persona!=='Ambos'?'<span class="pill gris">'+bicho(m.persona)+' '+esc(m.persona)+'</span> ':'')+dibujo(m.plato)+' '+esc(m.plato)+(m.nota?'<div class="s">'+nfmt(m.nota).replace(/\n/g,'<br>')+'</div>':'')+'</div>';
 }
 function htmlMenu(N){
   var lun=masDias(lunesDe(D.hoy),NSEM*7), dom=masDias(lun,6);
@@ -3179,7 +3181,7 @@ function htmlContador(N,lun){
   N.personas.forEach(function(p){
     var M=metasDe(p), g=M.filter(function(m){return m.grupo!=='Moderación'}), mo=M.filter(function(m){return m.grupo==='Moderación'});
     if(!M.length) return;
-    h+='<div class="t" style="margin:'+(h?'16px':'0')+' 0 8px">👤 '+esc(p)+'</div>'+g.map(function(m){
+    h+='<div class="t" style="margin:'+(h?'16px':'0')+' 0 8px">'+bicho(p)+' '+esc(p)+'</div>'+g.map(function(m){
       var n=c.n[m.id]||0, e=estado(m,n), pts='';
       for(var i=0;i<Math.max(m.max||m.min,n);i++) pts+='<i class="'+(i<n?(e[0]==='mal'&&i>=m.max?'mal':'on'):'')+'"></i>';
       return '<div class="mcont"><span class="e">'+esc(m.emoji)+'</span><div><b>'+esc(m.nombre)+'</b> <span class="s">'+n+' · meta: '+metaTxt(m)+'</span><div class="pts">'+pts+'</div></div><span class="est '+e[0]+'">'+e[1]+'</span></div>';
@@ -3204,7 +3206,7 @@ function pintarCuenta(){
   var c=contar(lunesDe(m.fecha),m.id), avisos=[];
   D.nutri.personas.forEach(function(p){
     var L=M.filter(function(x){return x.persona===p}); if(!L.length)return;
-    h+='<div class="s" style="font-weight:600">👤 '+esc(p)+'</div><div class="mchips">'+L.map(function(x){
+    h+='<div class="s" style="font-weight:600">'+bicho(p)+' '+esc(p)+'</div><div class="mchips">'+L.map(function(x){
       var on=formMenu.ids.indexOf(x.id)>=0, ya=c.visto[x.id+'|'+m.fecha+'|'+m.tiempo], n=(c.n[x.id]||0)+(on&&!ya?1:0), mal=on&&!x.min&&x.max&&n>x.max;
       if(mal) avisos.push('<b>'+esc(p)+':</b> '+esc(x.nombre.toLowerCase())+' quedaría en '+n+' esta semana y el máximo es '+x.max+'.');
       return '<button type="button" class="'+(mal?'mal':on?'on':'')+'" onclick="tocarMeta(\''+x.id+'\')">'+(on?'✓ ':'')+esc(x.emoji)+' '+esc(x.nombre)+' '+n+(x.max?'/'+x.max:'')+'</button>'}).join('')+'</div>';
@@ -3238,8 +3240,8 @@ function listaHistorial(){
     return '<div class="card"><div class="row"><div class="grow"><div class="t">'+(sem===0?'Esta semana':sem===-1?'Semana pasada':fechaCorta(l)+' al '+fechaCorta(masDias(l,6)))+'</div></div><button class="btn sec chico" onclick="NSUB=\'semana\';NSEM='+sem+';pintarNutri();window.scrollTo(0,0)">Abrir</button></div>'+
       (q?'':N.personas.map(function(p){
         var L=metasDe(p).filter(function(m){return m.grupo!=='Moderación'||c.n[m.id]>m.max});
-        return L.length?'<div class="s" style="margin-top:8px;font-weight:600">👤 '+esc(p)+'</div><div class="mchips">'+L.map(function(m){var n=c.n[m.id]||0,e=estado(m,n);return '<span class="'+(e[0]==='mal'?'mal':n&&n>=m.min?'on':'')+'">'+esc(m.emoji)+' '+esc(m.nombre)+' '+n+'</span>'}).join('')+'</div>':''}).join(''))+
-      Object.keys(F).sort().reverse().map(function(f){return '<div class="hdia"><div class="k">'+DIAS_C[aFecha(f).getDay()]+' '+aFecha(f).getDate()+'</div><div>'+F[f].sort(function(a,b){return N.tiempos.indexOf(a.tiempo)-N.tiempos.indexOf(b.tiempo)}).map(function(m){return '<div class="mplato" onclick="formMenu(\''+m.id+'\')">'+TIEMPO_EMOJI[m.tiempo]+' '+(m.persona!=='Ambos'?'<span class="pill gris">👤 '+esc(m.persona)+'</span> ':'')+esc(m.plato)+'</div>'}).join('')+'</div></div>'}).join('')+'</div>';
+        return L.length?'<div class="s" style="margin-top:8px;font-weight:600">'+bicho(p)+' '+esc(p)+'</div><div class="mchips">'+L.map(function(m){var n=c.n[m.id]||0,e=estado(m,n);return '<span class="'+(e[0]==='mal'?'mal':n&&n>=m.min?'on':'')+'">'+esc(m.emoji)+' '+esc(m.nombre)+' '+n+'</span>'}).join('')+'</div>':''}).join(''))+
+      Object.keys(F).sort().reverse().map(function(f){return '<div class="hdia"><div class="k">'+DIAS_C[aFecha(f).getDay()]+' '+aFecha(f).getDate()+'</div><div>'+F[f].sort(function(a,b){return N.tiempos.indexOf(a.tiempo)-N.tiempos.indexOf(b.tiempo)}).map(function(m){return '<div class="mplato" onclick="formMenu(\''+m.id+'\')">'+TIEMPO_EMOJI[m.tiempo]+' '+(m.persona!=='Ambos'?'<span class="pill gris">'+bicho(m.persona)+' '+esc(m.persona)+'</span> ':'')+esc(m.plato)+'</div>'}).join('')+'</div></div>'}).join('')+'</div>';
   }).join('');
 }
 
@@ -3328,7 +3330,7 @@ function pintarLimpieza(){
     '<div class="v">'+(!total?'Nada pendiente':listas===total?'¡Casa al día! 🎉':listas+' de '+total+' hechas')+'</div></div>'+
     '<div style="text-align:right"><div class="k">Para hoy</div><div class="v">'+nHoy+'</div></div></div><div class="barra"><i style="width:'+pct+'%"></i></div></div></div>';
 
-  h+='<div class="seg nseg">'+['','Jose','Dani'].map(function(q){return '<button type="button" class="'+(LQ===q?'on':'')+'" onclick="LQ=\''+q+'\';pintarLimpieza()">'+(q?'👤 '+q:'Todo')+'</button>'}).join('')+'</div>';
+  h+='<div class="seg nseg">'+['','Jose','Dani'].map(function(q){return '<button type="button" class="'+(LQ===q?'on':'')+'" onclick="LQ=\''+q+'\';pintarLimpieza()">'+(q?bicho(q)+' '+q:'Todo')+'</button>'}).join('')+'</div>';
   h+='<div class="lsem">';
   for(var d=1;d<=7;d++){
     var f=masDias(lun,d-1), n=0, ok=hechas.filter(function(y){return y.x.fecha===f}).length;
@@ -3344,7 +3346,7 @@ function pintarLimpieza(){
     var t=y.t, s=lveces(t)>1?y.e.hechas.length+' de '+t.veces+' esta semana':t.cada>1?lfrec(t)+(y.e.ultima?' · última '+fechaCorta(y.e.ultima):''):'';
     if(y.d&&y.d<hoy) s='Era para el '+LD_L[y.d]+(s?' · '+s:'');
     return '<div class="item"><div class="check" role="button" aria-label="Marcar '+esc(t.tarea)+'" onclick="tocarLimp(\''+t.id+'\',D.hoy,true)"></div>'+
-      '<div class="grow" onclick="formDias(\''+t.id+'\')"><div class="nom">'+esc(t.emoji)+' '+esc(t.tarea)+(t.quien?' <span class="pill gris">👤 '+esc(t.quien)+'</span>':'')+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'+
+      '<div class="grow" onclick="formDias(\''+t.id+'\')"><div class="nom">'+esc(t.emoji)+' '+esc(t.tarea)+(t.quien?' <span class="pill gris">'+bicho(t.quien)+' '+esc(t.quien)+'</span>':'')+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'+
       '<button class="ldia'+(y.d?'':' falta')+'" onclick="formDias(\''+t.id+'\')">'+(y.d?'📅 '+LD_C[y.d]:'Elegir día')+'</button></div>';
   }
   function grupo(k,tit,cls){if(G[k])h+='<div class="lgrupo '+(cls||'')+'">'+tit+'</div><div class="card lcard">'+G[k].map(fila).join('')+'</div>'}
@@ -3381,7 +3383,7 @@ function formDias(id){
     '<div class="acciones"><button class="btn sec chico" onclick="formLimp(\''+id+'\')">✏️ Editar tarea</button></div>');
   pintarLsel(n);
 }
-function segQuien(q){return '<div class="seg" id="l-q">'+['Jose','Dani',''].map(function(x){return '<button type="button" data-q="'+x+'" class="'+((q||'')===x?'on':'')+'" onclick="setSeg(this)">'+(x?'👤 '+x:'Cualquiera')+'</button>'}).join('')+'</div>'}
+function segQuien(q){return '<div class="seg" id="l-q">'+['Jose','Dani',''].map(function(x){return '<button type="button" data-q="'+x+'" class="'+((q||'')===x?'on':'')+'" onclick="setSeg(this)">'+(x?bicho(x)+' '+x:'Cualquiera')+'</button>'}).join('')+'</div>'}
 function valQuien(){return $('l-q').querySelector('.on').dataset.q}
 function marcarOtro(id){
   var f=$('l-f').value;
@@ -4159,6 +4161,7 @@ function jrecibeAnimo(){
   .oquede{background:var(--verde);color:#fff;border:0} .oquede .k{font-size:13px;opacity:.9;font-weight:600} .oquede .q{font-size:17px;line-height:1.45;margin:8px 0 2px;white-space:pre-wrap;overflow-wrap:anywhere}
   .oquede .btn{background:#fff;color:var(--verde-osc)} .oquede .btn.sec{background:rgba(255,255,255,.18);color:#fff}
   .onota{white-space:pre-wrap;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+  .oquien button{flex:1 1 auto;white-space:nowrap}
   #ocio-cuerpo{padding-bottom:70px} /* que el ＋ no tape lo último */
   #tab-ocio .nom{overflow-wrap:anywhere} #tab-ocio .item .x{min-width:40px;min-height:40px}
   #hoja textarea{font-family:inherit;line-height:1.4;resize:vertical}
@@ -4193,13 +4196,13 @@ function htmlSeries(){
   T.forEach(function(s){if(s.donde&&P.indexOf(s.donde)<0)P.push(s.donde)}); if(OD&&P.indexOf(OD)<0)P.push(OD);
   P.sort(function(a,b){var i=ODONDE.indexOf(a),j=ODONDE.indexOf(b);return (i<0?9:i)-(j<0?9:j)});
   if(!T.length)return '<div class="card vacio">Aún no hay nada en la lista.<br>Toquen el ＋ para anotar una serie o película.</div>';
-  var h='<div class="seg nseg">'+[['','Todo'],['dos','👥 Los dos']].concat(D.nutri.personas.map(function(p){return [p,'👤 '+p]})).map(function(x){return '<button type="button" class="'+(OQ===x[0]?'on':'')+'" onclick="OQ=\''+x[0]+'\';pintarOcio()">'+x[1]+'</button>'}).join('')+'</div>';
+  var h='<div class="seg nseg oquien">'+[['','Todo'],['dos','🐺🦒 Los dos']].concat(D.nutri.personas.map(function(p){return [p,bicho(p)+' '+p]})).map(function(x){return '<button type="button" class="'+(OQ===x[0]?'on':'')+'" onclick="OQ=\''+x[0]+'\';pintarOcio()">'+x[1]+'</button>'}).join('')+'</div>';
   if(P.length>1||OD)h+='<div class="chips">'+[''].concat(P).map(function(p){return '<button type="button" class="chip'+(OD===p?' en':'')+'" data-d="'+esc(p)+'" onclick="OD=this.dataset.d;pintarOcio()">'+(esc(p)||'Todas')+'</button>'}).join('')+'</div>';
   function fila(s){
     var v=s.estado==='vista', cap=s.tipo==='serie'&&s.estado==='viendo'&&s.ep?'T'+(s.temp||1)+' E'+s.ep:'';
     return '<div class="item'+(v?' hecho':'')+'"><div class="check" role="button" aria-label="'+(v?'Desmarcar ':'Ya vimos ')+esc(s.nombre)+'" onclick="overVista(\''+s.id+'\','+!v+')">'+(v?'✓':'')+'</div>'+
       '<div class="grow" onclick="formSerie(\''+s.id+'\')"><div class="nom">'+(s.tipo==='peli'?'🎬 ':'📺 ')+esc(s.nombre)+'</div>'+
-      '<div class="s">'+[s.donde?'<b>'+esc(s.donde)+'</b>':'Sin plataforma',s.quien?'👤 '+s.quien:'👥 Los dos'].concat(cap?['van por '+cap]:[]).join(' · ')+(v&&s.vista?' · '+fechaCorta(s.vista):'')+'</div>'+(s.nota?'<div class="s">📝 '+esc(s.nota)+'</div>':'')+'</div>'+
+      '<div class="s">'+[s.donde?'<b>'+esc(s.donde)+'</b>':'Sin plataforma',s.quien?bicho(s.quien)+' '+s.quien:'🐺🦒 Los dos'].concat(cap?['van por '+cap]:[]).join(' · ')+(v&&s.vista?' · '+fechaCorta(s.vista):'')+'</div>'+(s.nota?'<div class="s">📝 '+esc(s.nota)+'</div>':'')+'</div>'+
       (v?'':s.estado==='ver'?'<button class="omas" onclick="overEmpezar(\''+s.id+'\')">▶ Empezar</button>':s.tipo==='serie'?'<button class="omas" aria-label="Sumar un episodio" onclick="overMas(\''+s.id+'\')">＋1 ep.</button>':'')+'</div>';
   }
   function grupo(e,tit,extra,cerrado){var G=L.filter(function(s){return s.estado===e});if(e==='vista')G.sort(function(a,b){return (b.vista||'').localeCompare(a.vista||'')});return G.length?'<div class="ogrupo"><span>'+tit+' ('+G.length+')</span>'+(extra||'')+'</div>'+(cerrado?'':'<div class="card ocard">'+G.map(fila).join('')+'</div>'):''}
@@ -4216,7 +4219,7 @@ function formSerie(id){
     '<label>Es una</label>'+ochips('v-t',[['serie','📺 Serie'],['peli','🎬 Película']],s.tipo)+
     '<label>¿Dónde está?</label>'+ochips('v-d',ODONDE.map(function(x){return [x,x]}).concat([['otra','Otra'],['','No sé']]),otra?'otra':s.donde)+
     '<input id="v-otra" maxlength="40" aria-label="Otra plataforma" placeholder="¿Cuál?" value="'+(otra?esc(s.donde):'')+'" style="margin-top:8px;display:'+(otra?'block':'none')+'">'+
-    '<label>¿Quién la quiere ver?</label>'+ochips('v-q',[['','👥 Los dos']].concat(D.nutri.personas.map(function(p){return [p,'👤 '+p]})),s.quien)+
+    '<label>¿Quién la quiere ver?</label>'+ochips('v-q',[['','🐺🦒 Los dos']].concat(D.nutri.personas.map(function(p){return [p,bicho(p)+' '+p]})),s.quien)+
     '<label>¿Cómo va?</label>'+ochips('v-e',[['ver','Por ver'],['viendo','Viendo'],['vista','Ya vista']],s.estado)+
     '<div class="dos" id="v-eps"><div><label for="v-te">Temporada</label><input id="v-te" type="number" min="1" inputmode="numeric" value="'+(s.temp||1)+'"></div><div><label for="v-ep">Van por el episodio</label><input id="v-ep" type="number" min="1" inputmode="numeric" value="'+(s.ep||1)+'"></div></div>'+
     '<label for="v-o">Nota (opcional)</label><input id="v-o" maxlength="500" value="'+esc(s.nota)+'" placeholder="Quién la recomendó, de qué trata…">'+
@@ -4242,7 +4245,7 @@ function olineas(x){
 }
 function htmlJuegos(){
   var L=D.ocio.juegos.filter(function(g){return g.de===OP}).sort(function(a,b){return (oultima(b)||b.creado).localeCompare(oultima(a)||a.creado)});
-  var h='<div class="seg nseg">'+D.nutri.personas.map(function(p){return '<button type="button" class="'+(OP===p?'on':'')+'" onclick="OP=\''+p+'\';pintarOcio()">👤 '+p+'</button>'}).join('')+'</div>';
+  var h='<div class="seg nseg">'+D.nutri.personas.map(function(p){return '<button type="button" class="'+(OP===p?'on':'')+'" onclick="OP=\''+p+'\';pintarOcio()">'+bicho(p)+' '+p+'</button>'}).join('')+'</div>';
   if(!L.length)return h+'<div class="card vacio">'+(OP===oyo()?'Aún no hay juegos.<br>Toque el ＋ y anote el que dejó a medias: dónde quedó y qué sigue.':OP+' aún no tiene juegos anotados.')+'</div>';
   function tarjeta(g){
     return '<button type="button" class="card ojuego" onclick="oabrir(\''+g.id+'\')"><div class="row"><div class="grow"><div class="t">'+esc(g.nombre)+'</div>'+(g.donde?'<div class="s">'+esc(g.donde)+'</div>':'')+'</div>'+(g.estado==='listo'?(g.fin?'<span class="pill">🏁 '+fecha(g.fin)+'</span>':''):ohist(oultima(g)))+'</div>'+
@@ -4437,7 +4440,7 @@ function pintarHoy(){
 
   var h='<div class="resumen"><div class="card full"><div class="k">'+DIAS_L[d.getDay()]+' '+fechaCorta(D.hoy)+'</div><div class="v">'+(faltan?faltan+(faltan===1?' pendiente':' pendientes'):'¡Todo listo por hoy! 🎉')+'</div>'+
     (total?'<div class="barra"><i style="width:'+Math.round(hechos*100/total)+'%"></i></div>':'')+'</div></div>';
-  h+='<div class="seg nseg">'+[['mio','👤 Lo mío'],['todo','👥 Los dos']].map(function(x){return '<button type="button" class="'+(HQ===x[0]?'on':'')+'" onclick="HQ=\''+x[0]+'\';pintarHoy()">'+x[1]+'</button>'}).join('')+'</div>';
+  h+='<div class="seg nseg">'+[['mio',bicho(D.usuario.nombre)+' Lo mío'],['todo','🐺🦒 Los dos']].map(function(x){return '<button type="button" class="'+(HQ===x[0]?'on':'')+'" onclick="HQ=\''+x[0]+'\';pintarHoy()">'+x[1]+'</button>'}).join('')+'</div>';
   h+=htmlJuegoHoy();
   h+=grupo(G.tarde,'⏰ Atrasado','tarde')+grupo(G.hoy,'☀️ Para hoy')+grupo(G.lista,'🥗 Checklist de hoy');
 
