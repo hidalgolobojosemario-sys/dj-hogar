@@ -2198,7 +2198,9 @@ var AL_INSTANTE={
   marcarToma:function(id,f,si){if(jcaminar(this,id,f,si))return;marcarLog(this,this.nutri.log,id,f,si,{hora:f===this.hoy?horaCR():''});marcarJuego(this,id,f,si)},
   saveHabito:function(d){
     var o={id:d.id||d.nuevo,momento:'Bienestar',nombre:d.nombre.trim(),detalle:(d.detalle||'').trim(),activa:d.activa!==false,hora:d.hora||'',emoji:d.emoji||'⭐',semana:Number(d.semana)||0};
-    if(!d.id){o.persona=d.persona;o.habito='otro';this.juego.log[o.id]=[]} poner(this.nutri.tomas,o);
+    if(!d.id){o.persona=d.persona;o.habito='otro';this.juego.log[o.id]=[]}
+    else if(!uno(this.nutri.tomas,d.id).habito){o.habito='otro';this.juego.log[o.id]=this.nutri.log.filter(function(x){return x.id===o.id&&x.fecha>=D.juego.inicio}).map(function(x){return x.fecha}).sort()} // del checklist a hábito, con lo ya marcado
+    poner(this.nutri.tomas,o);
   },
   abrirAccesorio:function(id){var R=this.juego.ropa[this.usuario.nombre];if(id!=='vikingo'&&R.tiene.indexOf(id)<0)R.tiene.push(id);R.puesto[JROPA[id].s]=id},
   saveJuego:function(d){
@@ -3474,7 +3476,8 @@ function guardarLimp(id){
   .jpre{display:flex;gap:11px;align-items:center;padding:11px 0;border-top:1px solid var(--borde)} .jpre:first-of-type{border-top:0} .jpre .e{font-size:26px;flex:none}
   .jcup{border:2px dashed #f0b429;background:#fffbea}
   .jelige{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .jelige button{border:1px solid var(--borde);background:#fff;border-radius:14px;padding:10px 4px;font-size:12.5px;font-weight:600;color:var(--texto)} .jelige button.on{border:2px solid var(--verde);background:var(--verde-claro);padding:9px 3px} .jelige svg{width:64px;height:64px;overflow:visible}
-  .jduob{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px} .jduob button{border:1px solid var(--borde);background:#fff;border-radius:12px;padding:10px 4px;min-height:44px;font-size:13px;font-weight:700;color:var(--verde-osc)}
+  .jduob{display:grid;gap:8px;margin-top:8px} .jduob button{border:1px solid var(--borde);background:#fff;border-radius:12px;padding:10px 4px;min-height:44px;font-size:13px;font-weight:700;color:var(--verde-osc)}
+  .jtoca{position:relative;border:0;background:none;padding:0} .jtoca i{position:absolute;right:-4px;bottom:-2px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;background:#fff;border:1px solid var(--borde);box-shadow:0 1px 4px rgba(0,0,0,.14);font-style:normal;font-size:13px;line-height:26px;font-weight:700;color:#8a5a00;text-align:center} .jtoca i.con{background:#fff3c9;border-color:#f0b429} .jtoca:active svg{transform:scale(.95)}
   .jfila{display:flex;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none} .jfila::-webkit-scrollbar{display:none} .jfila button{flex:0 0 88px}
   .jvest{position:sticky;top:-18px;margin:-18px -16px 0;padding:14px 16px 12px;background:#fff;z-index:2;border-bottom:1px solid var(--borde)} .jper.gran{width:132px;height:132px;margin:6px 8px 0 4px}
   .jropero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .jropero button{position:relative;border:1px solid var(--borde);background:#fff;border-radius:14px;padding:9px 5px 8px;font-size:11.5px;line-height:1.2;font-weight:600;color:var(--texto)}
@@ -3826,6 +3829,9 @@ function jrepasar(X,p){jfaltaNutri(X,p).forEach(function(x){marcarLog(X,X.nutri.
 /** Al abrir: si con las reglas de ahora ya se ganó algún día, se anota. */
 function jalDia(){
   if(!jactivo()||VIEJO||jalDia.ya||COLA.length||D.nutri.personas.indexOf(D.usuario.nombre)<0)return; jalDia.ya=true;
+  // Ver el atardecer estaba suelto en el checklist de Jose: pasa a ser un hábito diario suyo, con la misma hora y lo ya marcado.
+  var a=D.usuario.nombre==='Jose'&&D.nutri.tomas.filter(function(t){return t.persona==='Jose'&&!t.habito&&t.momento==='Bienestar'&&t.activa&&/atardecer/i.test(t.nombre)})[0];
+  if(a)setTimeout(function(){llamar('saveHabito',{id:a.id,nombre:a.nombre,emoji:'🌅',detalle:a.detalle,hora:a.hora,semana:0,activa:true})},0);
   if(jfaltaNutri(D,D.usuario.nombre).length)setTimeout(function(){llamar('repasarNutri')},0);
 }
 
@@ -3890,7 +3896,7 @@ function jcelebra(a,t){
   if(b.gran&&!a.gran)return jfelicita('¡Lo lograron juntos!','🏆 Se ganaron el premio grande',true);
   if(b.dos&&!a.dos)return jfelicita('¡Los dos llegaron a la meta!','💞 Ya pueden escoger su cita',true);
   if(b.mio&&!a.mio)return jfelicita('¡Meta del mes cumplida!','🎁 Ya puede canjear su premio',true);
-  if(b.pts>a.pts)return jfelicita((t&&JBIEN2[t.habito])||'¡Punto ganado!','⭐ +'+(b.pts-a.pts)+(b.llaves>a.llaves?' · 🔑 ¡Nueva llave para el vestidor!':' · lleva '+b.pts+' este mes'),true);
+  if(b.pts>a.pts)return jfelicita((t&&JBIEN2[t.habito])||'¡Punto ganado!','⭐ +'+(b.pts-a.pts)+(b.llaves>a.llaves?' · 🔑 ¡Nueva llave! Toque su personaje':' · lleva '+b.pts+' este mes'),true);
   if(!t&&!(b.nutri&&!a.nutri))return;
   var q=m-b.n, x=t?t.habito:'nutri';
   jfelicita(Math.random()<.5&&JBIEN2[x]||JBIEN[Math.floor(Math.random()*JBIEN.length)],t&&t.semana||q<=0?'':q===1?'Falta 1 para el punto del día':'Faltan '+q+' para el punto del día');
@@ -3904,6 +3910,8 @@ function jtocar(id,f){
 function jmarcarToma(id,f,si){var a=jfoto(f);llamar('marcarToma',id,f,si);if(si&&uno(D.nutri.tomas,id).persona===D.usuario.nombre)jcelebra(a)}
 
 /* ---------- pantallas ---------- */
+/** El personaje propio. Al tocarlo se despliegan los personajes, los accesorios y las llaves. */
+function jmio(p,f){var n=jllaves(p);return '<button type="button" class="jper jtoca" aria-label="Cambiar mi personaje y sus accesorios'+(n?'. Llaves: '+n:'')+'" onclick="formVestidor()">'+jpersona(p,jestado(p,f))+'<i class="'+(n?'con':'')+'">'+(n?'🔑 '+n:'👕')+'</i></button>'}
 function htmlJuegoHoy(){
   if(!D.juego)return '';
   if(!jactivo())return '<div class="card jhoy"><div class="jcab"><div class="jper">'+jdibujo('fantasma','normal')+'</div><div class="jglobo">¡Hola! ¿Convertimos sus hábitos en un juego?</div></div><div class="s" style="margin:10px 0">Marcan hábitos, ganan puntos y los cambian por premios de los dos.</div><button class="jver" onclick="ir(\'juego\')">🎮 Ver cómo funciona</button></div>';
@@ -3911,10 +3919,10 @@ function htmlJuegoHoy(){
   var f=masDias(D.hoy,-JDIA), m=D.juego.metas.dia, n=jdiarios(p,f), ter=jtercios(p,f), M=jper(false,0), pips='';
   for(var i=0;i<m;i++)pips+='<i class="'+(i<n?'on':'')+'"'+(i===n&&ter?' style="background:linear-gradient(90deg,#f0b429 '+ter*33.3+'%,#e3e9ec 0)"':'')+'></i>';
   return '<div class="hgrupo"><span>🎮 Mis hábitos</span><div class="jdia">'+['Hoy','Ayer'].map(function(x,i){return '<button type="button" class="'+(JDIA===i?'on':'')+'" onclick="JDIA='+i+';pintarHoy()">'+x+'</button>'}).join('')+'</div></div>'+
-    '<div class="card jhoy"><div class="jcab"><div class="jper">'+jpersona(p,jestado(p,f))+'</div><div class="jglobo">'+esc(jfrase(p,f))+'</div></div>'+
+    '<div class="card jhoy"><div class="jcab">'+jmio(p,f)+'<div class="jglobo">'+esc(jfrase(p,f))+'</div></div>'+
     '<div class="jpts">'+pips+'</div><div class="jlin"><span>'+(n>=m?'⭐ Punto del día ganado':jcuenta(p,f)+' de '+m+' para ganar el punto del día')+'</span></div>'+
     '<div class="jgrid">'+jhab(p).map(function(t){return jboton(t,f)}).join('')+'</div>'+
-    '<button class="jver" onclick="ir(\'juego\')">⭐ '+jpuntos(p,M.desde,M.hasta)+' de '+D.juego.metas.mes+' este mes · Ver premios ›</button><div class="jduob"><button type="button" onclick="formVestidor()">👕 Vestidor'+(jllaves(p)?' · 🔑 '+jllaves(p):'')+'</button><button type="button" onclick="formAnimo()">💌 Animar a '+esc(jotro())+'</button></div></div>';
+    '<button class="jver" onclick="ir(\'juego\')">⭐ '+jpuntos(p,M.desde,M.hasta)+' de '+D.juego.metas.mes+' este mes · Ver premios ›</button><div class="jduob"><button type="button" onclick="formAnimo()">💌 Animar a '+esc(jotro())+'</button></div></div>';
 }
 /** Marca o desmarca la caminata de una comida. */
 function jpaso(id,i,f){
@@ -3942,7 +3950,7 @@ function pintarJuego(){
   var M=jper(false,0), T=jper(true,0), yo=D.usuario.nombre;
   h+='<h2>🎮 Hábitos de '+M.nombre+'</h2><div class="jduo">'+D.nutri.personas.map(function(p){
     var n=jpuntos(p,M.desde,M.hasta), r=jracha(p);
-    return '<div class="card"><button type="button" class="jper" aria-label="'+(p===yo?'Abrir mi vestidor':'Mandarle ánimos a '+esc(p))+'" onclick="'+(p===yo?'formVestidor()':'formAnimo()')+'">'+jpersona(p,jestado(p,D.hoy))+'</button><div class="t">'+esc(p)+'</div><div class="n">'+n+' <small>de '+J.metas.mes+' ⭐</small></div>'+jbarra(n,J.metas.mes)+'<div class="s">'+(r?'🔥 '+hdias(r)+(r===1?' seguido':' seguidos'):'Hoy: '+jcuenta(p,D.hoy)+' de '+J.metas.dia)+'</div><button type="button" class="btn sec chico" style="margin-top:9px;width:100%" onclick="'+(p===yo?'formVestidor()':'formAnimo()')+'">'+(p===yo?'👕 Vestidor'+(jllaves(yo)?' · 🔑 '+jllaves(yo):''):'💌 Animar')+'</button></div>'}).join('')+'</div>';
+    return '<div class="card">'+(p===yo?jmio(p,D.hoy):'<button type="button" class="jper" aria-label="Mandarle ánimos a '+esc(p)+'" onclick="formAnimo()">'+jpersona(p,jestado(p,D.hoy))+'</button>')+'<div class="t">'+esc(p)+'</div><div class="n">'+n+' <small>de '+J.metas.mes+' ⭐</small></div>'+jbarra(n,J.metas.mes)+'<div class="s">'+(r?'🔥 '+hdias(r)+(r===1?' seguido':' seguidos'):'Hoy: '+jcuenta(p,D.hoy)+' de '+J.metas.dia)+'</div>'+(p===yo?'':'<button type="button" class="btn sec chico" style="margin-top:9px;width:100%" onclick="formAnimo()">💌 Animar</button>')+'</div>'}).join('')+'</div>';
   var an=(J.animos||{})[jotro()]; if(an&&difDias(an.fecha,D.hoy)<7)h+='<div class="mavi" style="background:#fdeef4;color:#8c3a62">💌 '+esc(jotro())+': “'+esc(an.txt)+'”</div>';
 
   if(J.canjes.length){
@@ -3962,7 +3970,7 @@ function pintarJuego(){
 }
 function jreglas(){
   var m=D.juego.metas;
-  return '<div class="s" style="font-size:14px;line-height:1.5;margin-top:6px">⭐ <b>1 punto por día</b> si cumplen al menos '+m.dia+' hábitos diarios.<br>🚶 <b>Cada caminata vale ⅓ de hábito</b>: las tres del día completan uno.<br>🥗 El de nutrición se marca solo con <b>lo esencial del checklist</b>. Lo opcional no afecta los puntos.<br>💪 <b>1 punto por cada sesión de fuerza</b>, hasta 3 por semana.<br>🎁 Con <b>'+m.mes+' puntos en el mes</b>, un premio propio.<br>💞 Si <b>los dos llegan a '+m.mes+'</b>, una cita. No se vale que uno haga los puntos del otro.<br>🏆 Si <b>los dos llegan a '+m.tri+' en el trimestre</b>, el premio grande.<br>🔑 Los puntos también dan <b>llaves para vestir a su personaje</b>: una con el primero y otra cada '+JLLAVE+'. No se gastan.</div>';
+  return '<div class="s" style="font-size:14px;line-height:1.5;margin-top:6px">⭐ <b>1 punto por día</b> si cumplen al menos '+m.dia+' hábitos diarios.<br>🚶 <b>Cada caminata vale ⅓ de hábito</b>: las tres del día completan uno.<br>🥗 El de nutrición se marca solo con <b>lo esencial del checklist</b>. Lo opcional no afecta los puntos.<br>💪 <b>1 punto por cada sesión de fuerza</b>, hasta 3 por semana.<br>🎁 Con <b>'+m.mes+' puntos en el mes</b>, un premio propio.<br>💞 Si <b>los dos llegan a '+m.mes+'</b>, una cita. No se vale que uno haga los puntos del otro.<br>🏆 Si <b>los dos llegan a '+m.tri+' en el trimestre</b>, el premio grande.<br>🔑 Los puntos también dan <b>llaves para vestir a su personaje</b>: una con el primero y otra cada '+JLLAVE+'. No se gastan. Toque su personaje para usarlas.</div>';
 }
 function jpremios(nivel,tit,s,PP){
   var N=PP.map(function(P){return jnivel(nivel,P)}), a=N[0], v=N[1], usar=v&&v.listo&&!v.canje?v:a, puede=usar.listo&&!usar.canje;
@@ -4023,10 +4031,10 @@ function formVestidor(sigue){
   var p=D.usuario.nombre, R=jropa(p), n=jllaves(p), v=JV.ver, tiene=function(k){return k==='vikingo'||R.tiene.indexOf(k)>=0}, y=sigue?$('hoja').scrollTop:0, x=sigue&&$('jfila')?$('jfila').scrollLeft:0;
   var puesto=copia(R.puesto); if(v)puesto[JROPA[v].s]=v;
   var falta=JLLAVE-((jtotal(p)+JLLAVE-1)%JLLAVE), L=Object.keys(JROPA).filter(function(k){return !JV.tema||JROPA[k].t===JV.tema});
-  abrir('<div class="jvest"><div class="row"><h3 class="grow">👕 Mi vestidor</h3><button class="btn sec chico" onclick="cerrar()">Listo</button></div><div class="jcab"><div class="jper gran">'+jdibujo(D.juego.personajes[p],v?'feliz':'normal',puesto)+'</div><div class="grow">'+
+  abrir('<div class="jvest"><div class="row"><h3 class="grow">👕 Mi personaje</h3><button class="btn sec chico" onclick="cerrar()">Listo</button></div><div class="jcab"><div class="jper gran">'+jdibujo(D.juego.personajes[p],v?'feliz':'normal',puesto)+'</div><div class="grow">'+
     (v?'<div class="t">'+esc(JROPA[v].n)+'</div><div class="s" style="margin-bottom:8px">'+(n?'¿Se lo queda?':'Le falta una llave para este.')+'</div>'+(n?'<button class="btn chico" onclick="jabrir(\''+v+'\')">🔓 Usar 1 llave</button> ':'')+'<button class="btn sec chico" onclick="JV.ver=\'\';formVestidor(1)">Quitar</button>'
       :'<div class="t">🔑 '+n+(n===1?' llave':' llaves')+'</div><div class="s">Con el primer punto gana una llave, y después otra cada '+JLLAVE+' puntos. La próxima, en '+falta+(falta===1?' punto':' puntos')+'.</div><div class="s" style="margin-top:4px">Tiene '+(R.tiene.length+1)+' de '+Object.keys(JROPA).length+'. Toque cualquiera para probárselo.</div>')+
-    '</div></div></div>'+'<label>Mi personaje</label><div class="jelige jfila" id="jfila">'+Object.keys(JNOMBRE).map(function(q){return '<button type="button" class="'+(D.juego.personajes[p]===q?'on':'')+'" onclick="jpersonaje(\''+q+'\')">'+jdibujo(q,'normal')+'<br>'+JNOMBRE[q]+'</button>'}).join('')+'</div><label>Accesorios</label>'+'<div class="mchips">'+JTEMAS.map(function(t){return '<button type="button" class="'+(t[0]===JV.tema?'on':'')+'" onclick="JV.tema=\''+t[0]+'\';formVestidor(1)">'+t[1]+'</button>'}).join('')+'</div>'+
+    '</div></div></div>'+'<label>¿Quién quiere ser?</label><div class="jelige jfila" id="jfila">'+Object.keys(JNOMBRE).map(function(q){return '<button type="button" class="'+(D.juego.personajes[p]===q?'on':'')+'" onclick="jpersonaje(\''+q+'\')">'+jdibujo(q,'normal')+'<br>'+JNOMBRE[q]+'</button>'}).join('')+'</div><label>Accesorios</label>'+'<div class="mchips">'+JTEMAS.map(function(t){return '<button type="button" class="'+(t[0]===JV.tema?'on':'')+'" onclick="JV.tema=\''+t[0]+'\';formVestidor(1)">'+t[1]+'</button>'}).join('')+'</div>'+
     '<div class="jropero">'+L.map(function(k){var ok=tiene(k),on=R.puesto[JROPA[k].s]===k;return '<button type="button" class="'+(on?'on':ok?'':'no')+(v===k?' ve':'')+'" aria-pressed="'+on+'" onclick="jropero(\''+k+'\')">'+jmini(k)+'<span>'+esc(JROPA[k].n)+'</span><i>'+(on?'✓':ok?'':'🔒')+'</i></button>'}).join('')+'</div>');
   $('hoja').scrollTop=y; $('jfila').scrollLeft=x;
 }
