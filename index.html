@@ -4244,7 +4244,7 @@ function jrecibeAnimo(){
 <script>
 /* ---------- 🍿 Ocio: qué ver y dónde quedó cada juego ---------- */
 var OV='series', OQ='', OD='', OVISTAS=false, OP='', OJ=null, OC=null, OFIN=false, OLISTAS=false, OANTES=false; // OJ: juego abierto, OC: personaje abierto
-var ODONDE=['Netflix','Apple TV','HBO','Prime'], OEST={jugando:'🎮 Jugando',pausa:'⏸️ En pausa',quiero:'⭐ Quiero jugar',listo:'🏁 Terminado'};
+var ODONDE=['Netflix','Apple TV','HBO','Prime','Disney+'], OEST={jugando:'🎮 Jugando',pausa:'⏸️ En pausa',quiero:'⭐ Quiero jugar',listo:'🏁 Terminado'};
 
 function ohace(f){if(!f)return '';var d=Math.max(0,difDias(f,D.hoy));return d===0?'hoy':d===1?'ayer':d<14?'hace '+d+' días':d<60?'hace '+Math.round(d/7)+' semanas':d<700?'hace '+Math.round(d/30.4)+' meses':'hace más de '+Math.floor(d/365)+' años'}
 function ochips(id,L,v){return '<div class="chips" id="'+id+'">'+L.map(function(x){return '<button type="button" class="chip'+(x[0]===v?' en':'')+'" data-v="'+esc(x[0])+'" aria-pressed="'+(x[0]===v)+'" onclick="ochip(this)">'+esc(x[1])+'</button>'}).join('')+'</div>'}
